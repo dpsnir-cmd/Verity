@@ -177,7 +177,9 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
 
     # Question Answering (RAG with citations)
     if "question" in user_lower or "q&a" in system_lower or "answer only from context" in system_lower:
-        if "unanswerable" in user_lower or "weapon" in user_lower or "laser" in user_lower:
+        # Unanswerable query detection
+        unanswerable_keywords = ["unanswerable", "weapon", "laser", "explosive", "c-4", "bomb", "poison", "alien", "helicopter"]
+        if any(kw in user_lower for kw in unanswerable_keywords):
             return json.dumps({
                 "answer": "Not found in documents.",
                 "status": "not_found",
