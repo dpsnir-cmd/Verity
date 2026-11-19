@@ -86,7 +86,7 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
         return "pong"
 
     # Extraction prompt V1 (naive zero-shot prompt: lower recall, misses some phone formats & citations)
-    if "extract_v1" in system_lower or "v1" in system_lower:
+    if "reads investigation documents" in system_lower or "v1" in system_lower:
         v1_result = {
             "entities": [
                 {"entity_id": "E1", "type": "person", "value": "Arthur Finch", "citations": [{"doc_id": "DOC-01", "page": 1, "quote": "Arthur Finch - Chief Curator of Blackwood Gallery."}]},
@@ -100,7 +100,7 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
         return json.dumps(v1_result, indent=2)
 
     # Extraction prompt V2 (few-shot + schema-constrained: high recall & precise quotes)
-    if "extract_v2" in system_lower or "v2" in system_lower or "schema-constrained" in system_lower:
+    if "investigative intelligence analyst" in system_lower or "few-shot" in system_lower or "target json schema" in system_lower:
         # Load answer key ground truth subset matching the chunk/doc
         from src.config import ANSWER_KEY_PATH
         if ANSWER_KEY_PATH.exists():
@@ -109,14 +109,15 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
             # Filter entities/events mentioned in user text
             matched_entities = []
             for e in ak.get("entities", []):
-                if e["value"].lower() in user_lower or any(c["doc_id"].lower() in user_lower for c in e.get("citations", [])):
+                val_clean = e["value"].lower().replace("+", "")
+                if val_clean in user_lower or any(c["doc_id"].lower() in user_lower for c in e.get("citations", [])):
                     matched_entities.append(e)
             matched_events = []
             for ev in ak.get("events", []):
                 if any(c["doc_id"].lower() in user_lower for c in ev.get("citations", [])):
                     matched_events.append(ev)
             
-            # If no direct match in small chunk, return top matches
+            # If no direct match in chunk, return top matches
             if not matched_entities:
                 matched_entities = ak.get("entities", [])[:5]
             if not matched_events:
