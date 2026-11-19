@@ -1,0 +1,127 @@
+<html>
+    <head>
+        <meta charset="utf-8">
+        
+            <script src="lib/bindings/utils.js"></script>
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/dist/dist/vis-network.min.css" integrity="sha512-WgxfT5LWjfszlPHXRmBWHkV2eceiWTOBvrKCNbdgDYTHrT2AeLCGbF4sZlZw3UMN3WtL0tGUoIAKsu8mllg/XA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/dist/vis-network.min.js" integrity="sha512-LnvoEWDFrqGHlHmDD2101OrLcbsfkrzoSpvtSQtxK3RMnRV0eOkhhBN2dXHKRrUU8p2DGRTk35n4O8nWSVe1mQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+            
+        
+<center>
+<h1></h1>
+</center>
+
+<!-- <link rel="stylesheet" href="../node_modules/vis/dist/vis.min.css" type="text/css" />
+<script type="text/javascript" src="../node_modules/vis/dist/vis.js"> </script>-->
+        <link
+          href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-beta3/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          integrity="sha384-eOJMYsd53ii+scO/bJGFsiCZc+5NDVN2yr8+0RDqr0Ql0h+rP48ckxlpbzKgwra6"
+          crossorigin="anonymous"
+        />
+        <script
+          src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-beta3/dist/js/bootstrap.bundle.min.js"
+          integrity="sha384-JEW9xMcG8R+pH31jmWH6WWP0WintQrMb4s7ZOdauHnUtxwoG2vI5DkLtS3qm9Ekf"
+          crossorigin="anonymous"
+        ></script>
+
+
+        <center>
+          <h1></h1>
+        </center>
+        <style type="text/css">
+
+             #mynetwork {
+                 width: 100%;
+                 height: 650px;
+                 background-color: #0F172A;
+                 border: 1px solid lightgray;
+                 position: relative;
+                 float: left;
+             }
+
+             
+
+             
+
+             
+        </style>
+    </head>
+
+
+    <body>
+        <div class="card" style="width: 100%">
+            
+            
+            <div id="mynetwork" class="card-body"></div>
+        </div>
+
+        
+        
+
+        <script type="text/javascript">
+
+              // initialize global variables.
+              var edges;
+              var nodes;
+              var allNodes;
+              var allEdges;
+              var nodeColors;
+              var originalNodes;
+              var network;
+              var container;
+              var options, data;
+              var filter = {
+                  item : '',
+                  property : '',
+                  value : []
+              };
+
+              
+
+              
+
+              // This method is responsible for drawing the graph, returns the drawn network
+              function drawGraph() {
+                  var container = document.getElementById('mynetwork');
+
+                  
+
+                  // parsing and collecting nodes and edges from the python
+                  nodes = new vis.DataSet([{"color": "#1E88E5", "entity_type": "person", "font": {"color": "#F8FAFC"}, "id": "Arthur Finch", "label": "Arthur Finch", "shape": "dot", "size": 22, "title": "\u003cb\u003eArthur Finch\u003c/b\u003e\u003cbr\u003eType: person\u003cbr\u003eCitations:\u003cbr\u003e[DOC-01 p.1] Arthur Finch - Chief Curator of Blackwood Gallery....\u003cbr\u003e[DOC-02 p.1] WITNESS: Arthur Finch..."}, {"color": "#1E88E5", "entity_type": "person", "font": {"color": "#F8FAFC"}, "id": "Elena Rostova", "label": "Elena Rostova", "shape": "dot", "size": 22, "title": "\u003cb\u003eElena Rostova\u003c/b\u003e\u003cbr\u003eType: person\u003cbr\u003eCitations:\u003cbr\u003e[DOC-01 p.1] Elena Rostova - International art dealer and private collect...\u003cbr\u003e[DOC-04 p.1] SUBJECT: Elena Rostova..."}, {"color": "#FB8C00", "entity_type": "org", "font": {"color": "#F8FAFC"}, "id": "Blackwood Gallery", "label": "Blackwood Gallery", "shape": "dot", "size": 16, "title": "\u003cb\u003eBlackwood Gallery\u003c/b\u003e\u003cbr\u003eType: org\u003cbr\u003eCitations:\u003cbr\u003e[DOC-01 p.1] LOCATION: Blackwood Gallery, 440 Madison Ave, New York, NY...\u003cbr\u003e[DOC-06 p.1] BLACKWOOD GALLERY SECURITY DIVISION..."}, {"color": "#8E24AA", "entity_type": "phone", "font": {"color": "#F8FAFC"}, "id": "+1-555-0143", "label": "+1-555-0143", "shape": "dot", "size": 16, "title": "\u003cb\u003e+1-555-0143\u003c/b\u003e\u003cbr\u003eType: phone\u003cbr\u003eCitations:\u003cbr\u003e[DOC-02 p.1] REGISTERED PHONE: +1-555-0143...\u003cbr\u003e[DOC-05 p.1] Target A: +1-555-0143 (Subscriber: Arthur Finch)..."}, {"color": "#8E24AA", "entity_type": "phone", "font": {"color": "#F8FAFC"}, "id": "+1-555-0198", "label": "+1-555-0198", "shape": "dot", "size": 16, "title": "\u003cb\u003e+1-555-0198\u003c/b\u003e\u003cbr\u003eType: phone\u003cbr\u003eCitations:\u003cbr\u003e[DOC-04 p.1] CONTACT NUMBER: +1-555-0198...\u003cbr\u003e[DOC-05 p.1] Target B: +1-555-0198 (Subscriber: Elena Rostova)..."}, {"color": "#43A047", "entity_type": "amount", "font": {"color": "#F8FAFC"}, "id": "$45,000 USD", "label": "$45,000 USD", "shape": "dot", "size": 16, "title": "\u003cb\u003e$45,000 USD\u003c/b\u003e\u003cbr\u003eType: amount\u003cbr\u003eCitations:\u003cbr\u003e[DOC-07 p.1] Total authorized escrow disbursement amount: $45,000 USD...."}, {"color": "#1E88E5", "entity_type": "person", "font": {"color": "#F8FAFC"}, "id": "Marcus Vance", "label": "Marcus Vance", "shape": "dot", "size": 22, "title": "\u003cb\u003eMarcus Vance\u003c/b\u003e\u003cbr\u003eType: person\u003cbr\u003eCitations:\u003cbr\u003e[DOC-01 p.1] Marcus Vance - Head of Gallery Security (Badge #772)....\u003cbr\u003e[DOC-03 p.1] WITNESS: Marcus Vance..."}, {"color": "#43A047", "entity_type": "amount", "font": {"color": "#F8FAFC"}, "id": "$75,000 USD", "label": "$75,000 USD", "shape": "dot", "size": 16, "title": "\u003cb\u003e$75,000 USD\u003c/b\u003e\u003cbr\u003eType: amount\u003cbr\u003eCitations:\u003cbr\u003e[DOC-08 p.1] Deposit credited to Blackwood Holdings LLC in the amount of ..."}]);
+                  edges = new vis.DataSet([{"color": "#B0BEC5", "from": "Arthur Finch", "label": "2024-10-10", "title": "Event: Arthur Finch meets Elena Rostova at Blackwood Gallery to discuss appraisal and provenance.\u003cbr\u003eQuote: Finch initially met with private dealer Elena Rostova on October 10, 2024 regarding appraisal protocols.", "to": "Elena Rostova", "width": 3}, {"color": "#B0BEC5", "from": "Arthur Finch", "label": "2024-10-10", "title": "Event: Arthur Finch meets Elena Rostova at Blackwood Gallery to discuss appraisal and provenance.\u003cbr\u003eQuote: Finch initially met with private dealer Elena Rostova on October 10, 2024 regarding appraisal protocols.", "to": "Blackwood Gallery", "width": 4}, {"color": "#8E24AA", "from": "Arthur Finch", "label": "subscriber", "title": "Event: Arthur Finch places an 8-minute phone call to Elena Rostova.\u003cbr\u003eQuote: Outgoing call from +1-555-0143 (Arthur Finch) to +1-555-0198 (Elena Rostova) duration 08m 12s.", "to": "+1-555-0143", "width": 2}, {"color": "#B0BEC5", "from": "Arthur Finch", "label": "2024-10-14", "title": "Event: Arthur Finch places an 8-minute phone call to Elena Rostova.\u003cbr\u003eQuote: Outgoing call from +1-555-0143 (Arthur Finch) to +1-555-0198 (Elena Rostova) duration 08m 12s.", "to": "+1-555-0198", "width": 1}, {"color": "#B0BEC5", "from": "Arthur Finch", "label": "2024-10-19", "title": "Event: Arthur Finch submits escrow wire authorization memo through First Heritage Bank.\u003cbr\u003eQuote: DATE: October 19, 2024", "to": "$45,000 USD", "width": 1}, {"color": "#B0BEC5", "from": "Arthur Finch", "label": "2024-10-22", "title": "Event: Blackwood sapphire is stolen from the gallery basement display vault.\u003cbr\u003eQuote: On October 22, 2024, at approximately 23:15 hours, gallery management reported the theft of the historic Blackwood sapphire from the climate-controlled subterranean display chamber.", "to": "Marcus Vance", "width": 2}, {"color": "#B0BEC5", "from": "Elena Rostova", "label": "2024-10-10", "title": "Event: Arthur Finch meets Elena Rostova at Blackwood Gallery to discuss appraisal and provenance.\u003cbr\u003eQuote: Finch initially met with private dealer Elena Rostova on October 10, 2024 regarding appraisal protocols.", "to": "Blackwood Gallery", "width": 2}, {"color": "#B0BEC5", "from": "Elena Rostova", "label": "2024-10-14", "title": "Event: Arthur Finch places an 8-minute phone call to Elena Rostova.\u003cbr\u003eQuote: Outgoing call from +1-555-0143 (Arthur Finch) to +1-555-0198 (Elena Rostova) duration 08m 12s.", "to": "+1-555-0143", "width": 1}, {"color": "#8E24AA", "from": "Elena Rostova", "label": "subscriber", "title": "Event: Arthur Finch places an 8-minute phone call to Elena Rostova.\u003cbr\u003eQuote: Outgoing call from +1-555-0143 (Arthur Finch) to +1-555-0198 (Elena Rostova) duration 08m 12s.", "to": "+1-555-0198", "width": 2}, {"color": "#B0BEC5", "from": "Elena Rostova", "label": "2024-10-31", "title": "Event: Detective Alvarez conducts formal witness interviews and files investigative dossier.\u003cbr\u003eQuote: REPORTING DATE: October 31, 2024", "to": "Marcus Vance", "width": 1}, {"color": "#B0BEC5", "from": "Marcus Vance", "label": "2024-10-16", "title": "Event: Marcus Vance leads quarterly vault and security infrastructure audit at Blackwood Gallery.\u003cbr\u003eQuote: October 16, 2024: Quarterly Vault \u0026 Infrastructure Security Audit.", "to": "Blackwood Gallery", "width": 3}, {"color": "#D32F2F", "from": "+1-555-0143", "label": "call (08m 12s)", "title": "Event: Arthur Finch places an 8-minute phone call to Elena Rostova.\u003cbr\u003eQuote: Outgoing call from +1-555-0143 (Arthur Finch) to +1-555-0198 (Elena Rostova) duration 08m 12s.", "to": "+1-555-0198", "width": 3}, {"color": "#B0BEC5", "from": "Blackwood Gallery", "label": "2024-10-19", "title": "Event: Arthur Finch submits escrow wire authorization memo through First Heritage Bank.\u003cbr\u003eQuote: DATE: October 19, 2024", "to": "$45,000 USD", "width": 1}]);
+
+                  nodeColors = {};
+                  allNodes = nodes.get({ returnType: "Object" });
+                  for (nodeId in allNodes) {
+                    nodeColors[nodeId] = allNodes[nodeId].color;
+                  }
+                  allEdges = edges.get({ returnType: "Object" });
+                  // adding nodes and edges to the graph
+                  data = {nodes: nodes, edges: edges};
+
+                  var options = {"physics": {"forceAtlas2Based": {"gravitationalConstant": -50, "centralGravity": 0.01, "springLength": 100, "springConstant": 0.08}, "maxVelocity": 50, "solver": "forceAtlas2Based", "timestep": 0.35, "stabilization": {"iterations": 150}}};
+
+                  
+
+
+                  
+
+                  network = new vis.Network(container, data, options);
+
+                  
+
+                  
+
+                  
+
+
+                  
+
+                  return network;
+
+              }
+              drawGraph();
+        </script>
+    </body>
+</html>

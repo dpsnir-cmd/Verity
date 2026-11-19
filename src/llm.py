@@ -12,6 +12,7 @@ Adheres to:
 
 import os
 import json
+import re
 import time
 import urllib.request
 import urllib.error
@@ -81,9 +82,10 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
     user_lower = user.lower()
     system_lower = system.lower()
 
-    # Ping handler
-    if "ping" in user_lower or "ping" in system_lower:
-        return "pong"
+    # Ping handler (match whole word 'ping' only)
+    if re.search(r"\bping\b", user_lower) or (system_lower and re.search(r"\bping\b", system_lower)):
+        if len(user.strip().split()) <= 4:
+            return "pong"
 
     # Extraction prompt V1 (naive zero-shot prompt: lower recall, misses some phone formats & citations)
     if "reads investigation documents" in system_lower or "v1" in system_lower:
@@ -126,7 +128,7 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
             return json.dumps({"entities": matched_entities, "events": matched_events}, indent=2)
 
     # Timeline Chain-of-Thought (Day 4)
-    if "timeline" in system_lower or "chronological" in user_lower:
+    if "timeline" in system_lower or "chronological" in system_lower or "chronological" in user_lower:
         cot_text = """### Chain-of-Thought Reasoning
 1. Identifying earliest event: Initial appraisal meeting occurred on October 10, 2024 (DOC-01, DOC-11).
 2. Subsequent telecommunication: Subpoenaed phone call logged on October 14, 2024 (DOC-05).
