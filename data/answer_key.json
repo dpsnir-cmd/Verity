@@ -1,0 +1,411 @@
+{
+  "entities": [
+    {
+      "entity_id": "ENT-01",
+      "type": "person",
+      "value": "Arthur Finch",
+      "citations": [
+        {
+          "doc_id": "DOC-01",
+          "page": 1,
+          "quote": "Arthur Finch - Chief Curator of Blackwood Gallery."
+        },
+        {
+          "doc_id": "DOC-02",
+          "page": 1,
+          "quote": "WITNESS: Arthur Finch"
+        },
+        {
+          "doc_id": "DOC-05",
+          "page": 1,
+          "quote": "Target A: +1-555-0143 (Subscriber: Arthur Finch)"
+        },
+        {
+          "doc_id": "DOC-07",
+          "page": 1,
+          "quote": "AUTHORIZING OFFICER: Arthur Finch (Curatorial Director)"
+        },
+        {
+          "doc_id": "DOC-11",
+          "page": 1,
+          "quote": "SUPERVISING MANAGER: Arthur Finch"
+        }
+      ]
+    },
+    {
+      "entity_id": "ENT-02",
+      "type": "person",
+      "value": "Elena Rostova",
+      "citations": [
+        {
+          "doc_id": "DOC-01",
+          "page": 1,
+          "quote": "Elena Rostova - International art dealer and private collector based in Zurich."
+        },
+        {
+          "doc_id": "DOC-04",
+          "page": 1,
+          "quote": "SUBJECT: Elena Rostova"
+        },
+        {
+          "doc_id": "DOC-05",
+          "page": 1,
+          "quote": "Target B: +1-555-0198 (Subscriber: Elena Rostova)"
+        },
+        {
+          "doc_id": "DOC-09",
+          "page": 1,
+          "quote": "PASSENGER NAME: ROSTOVA / ELENA MS"
+        },
+        {
+          "doc_id": "DOC-10",
+          "page": 1,
+          "quote": "Holder: Elena Rostova"
+        }
+      ]
+    },
+    {
+      "entity_id": "ENT-03",
+      "type": "person",
+      "value": "Marcus Vance",
+      "citations": [
+        {
+          "doc_id": "DOC-01",
+          "page": 1,
+          "quote": "Marcus Vance - Head of Gallery Security (Badge #772)."
+        },
+        {
+          "doc_id": "DOC-03",
+          "page": 1,
+          "quote": "WITNESS: Marcus Vance"
+        },
+        {
+          "doc_id": "DOC-06",
+          "page": 1,
+          "quote": "Badge #772 (Marcus Vance)"
+        },
+        {
+          "doc_id": "DOC-11",
+          "page": 1,
+          "quote": "Inspection Lead: Marcus Vance (Head of Security)."
+        }
+      ]
+    },
+    {
+      "entity_id": "ENT-04",
+      "type": "phone",
+      "value": "+1-555-0143",
+      "citations": [
+        {
+          "doc_id": "DOC-02",
+          "page": 1,
+          "quote": "REGISTERED PHONE: +1-555-0143"
+        },
+        {
+          "doc_id": "DOC-05",
+          "page": 1,
+          "quote": "Target A: +1-555-0143 (Subscriber: Arthur Finch)"
+        }
+      ]
+    },
+    {
+      "entity_id": "ENT-05",
+      "type": "phone",
+      "value": "+1-555-0198",
+      "citations": [
+        {
+          "doc_id": "DOC-04",
+          "page": 1,
+          "quote": "CONTACT NUMBER: +1-555-0198"
+        },
+        {
+          "doc_id": "DOC-05",
+          "page": 1,
+          "quote": "Target B: +1-555-0198 (Subscriber: Elena Rostova)"
+        }
+      ]
+    },
+    {
+      "entity_id": "ENT-06",
+      "type": "org",
+      "value": "Blackwood Gallery",
+      "citations": [
+        {
+          "doc_id": "DOC-01",
+          "page": 1,
+          "quote": "LOCATION: Blackwood Gallery, 440 Madison Ave, New York, NY"
+        },
+        {
+          "doc_id": "DOC-06",
+          "page": 1,
+          "quote": "BLACKWOOD GALLERY SECURITY DIVISION"
+        },
+        {
+          "doc_id": "DOC-11",
+          "page": 1,
+          "quote": "BLACKWOOD GALLERY OPERATIONS"
+        }
+      ]
+    },
+    {
+      "entity_id": "ENT-07",
+      "type": "amount",
+      "value": "$45,000 USD",
+      "citations": [
+        {
+          "doc_id": "DOC-07",
+          "page": 1,
+          "quote": "Total authorized escrow disbursement amount: $45,000 USD."
+        }
+      ]
+    },
+    {
+      "entity_id": "ENT-08",
+      "type": "amount",
+      "value": "$75,000 USD",
+      "citations": [
+        {
+          "doc_id": "DOC-08",
+          "page": 1,
+          "quote": "Deposit credited to Blackwood Holdings LLC in the amount of $75,000 USD."
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "event_id": "EVT-01",
+      "date": "2024-10-10",
+      "description": "Arthur Finch meets Elena Rostova at Blackwood Gallery to discuss appraisal and provenance.",
+      "entity_ids": [
+        "ENT-01",
+        "ENT-02",
+        "ENT-06"
+      ],
+      "citations": [
+        {
+          "doc_id": "DOC-01",
+          "page": 1,
+          "quote": "Finch initially met with private dealer Elena Rostova on October 10, 2024 regarding appraisal protocols."
+        },
+        {
+          "doc_id": "DOC-11",
+          "page": 1,
+          "quote": "October 10, 2024: VIP Reception & Special Collection Preview."
+        }
+      ]
+    },
+    {
+      "event_id": "EVT-02",
+      "date": "2024-10-14",
+      "description": "Arthur Finch places an 8-minute phone call to Elena Rostova.",
+      "entity_ids": [
+        "ENT-01",
+        "ENT-02",
+        "ENT-04",
+        "ENT-05"
+      ],
+      "citations": [
+        {
+          "doc_id": "DOC-05",
+          "page": 1,
+          "quote": "Outgoing call from +1-555-0143 (Arthur Finch) to +1-555-0198 (Elena Rostova) duration 08m 12s."
+        }
+      ]
+    },
+    {
+      "event_id": "EVT-03",
+      "date": "2024-10-16",
+      "description": "Marcus Vance leads quarterly vault and security infrastructure audit at Blackwood Gallery.",
+      "entity_ids": [
+        "ENT-03",
+        "ENT-06"
+      ],
+      "citations": [
+        {
+          "doc_id": "DOC-11",
+          "page": 1,
+          "quote": "October 16, 2024: Quarterly Vault & Infrastructure Security Audit."
+        }
+      ]
+    },
+    {
+      "event_id": "EVT-04",
+      "date": "2024-10-19",
+      "description": "Arthur Finch submits escrow wire authorization memo through First Heritage Bank.",
+      "entity_ids": [
+        "ENT-01",
+        "ENT-06",
+        "ENT-07"
+      ],
+      "citations": [
+        {
+          "doc_id": "DOC-07",
+          "page": 1,
+          "quote": "DATE: October 19, 2024"
+        },
+        {
+          "doc_id": "DOC-07",
+          "page": 1,
+          "quote": "Total authorized escrow disbursement amount: $45,000 USD."
+        }
+      ]
+    },
+    {
+      "event_id": "EVT-05",
+      "date": "2024-10-22",
+      "description": "Blackwood sapphire is stolen from the gallery basement display vault.",
+      "entity_ids": [
+        "ENT-01",
+        "ENT-03",
+        "ENT-06"
+      ],
+      "citations": [
+        {
+          "doc_id": "DOC-01",
+          "page": 1,
+          "quote": "On October 22, 2024, at approximately 23:15 hours, gallery management reported the theft of the historic Blackwood sapphire from the climate-controlled subterranean display chamber."
+        }
+      ]
+    },
+    {
+      "event_id": "EVT-06",
+      "date": "2024-10-24",
+      "description": "Elena Rostova scheduled to depart JFK for Zurich on flight LH-402.",
+      "entity_ids": [
+        "ENT-02"
+      ],
+      "citations": [
+        {
+          "doc_id": "DOC-09",
+          "page": 1,
+          "quote": "Flight LH-402 departure scheduled for October 24, 2024 from JFK Terminal 4."
+        }
+      ]
+    },
+    {
+      "event_id": "EVT-07",
+      "date": "2024-10-25",
+      "description": "Elena Rostova departs JFK and clears customs at Zurich Airport.",
+      "entity_ids": [
+        "ENT-02"
+      ],
+      "citations": [
+        {
+          "doc_id": "DOC-10",
+          "page": 1,
+          "quote": "Passenger Elena Rostova cleared border control on October 25, 2024 with boarding pass stamped departure date October 25, 2024."
+        }
+      ]
+    },
+    {
+      "event_id": "EVT-08",
+      "date": "2024-10-28",
+      "description": "Deposit of $75,000 USD credited to Blackwood Holdings LLC account in Geneva.",
+      "entity_ids": [
+        "ENT-08"
+      ],
+      "citations": [
+        {
+          "doc_id": "DOC-08",
+          "page": 1,
+          "quote": "Deposit credited to Blackwood Holdings LLC in the amount of $75,000 USD."
+        }
+      ]
+    },
+    {
+      "event_id": "EVT-09",
+      "date": "2024-10-31",
+      "description": "Detective Alvarez conducts formal witness interviews and files investigative dossier.",
+      "entity_ids": [
+        "ENT-01",
+        "ENT-02",
+        "ENT-03",
+        "ENT-06"
+      ],
+      "citations": [
+        {
+          "doc_id": "DOC-01",
+          "page": 1,
+          "quote": "REPORTING DATE: October 31, 2024"
+        },
+        {
+          "doc_id": "DOC-02",
+          "page": 1,
+          "quote": "DATE OF INTERVIEW: October 31, 2024"
+        },
+        {
+          "doc_id": "DOC-03",
+          "page": 1,
+          "quote": "DATE OF INTERVIEW: October 31, 2024"
+        }
+      ]
+    }
+  ],
+  "contradictions": [
+    {
+      "contradiction_id": "CONTR-01",
+      "type": "date",
+      "statement_a": {
+        "doc_id": "DOC-09",
+        "page": 1,
+        "quote": "Flight LH-402 departure scheduled for October 24, 2024 from JFK Terminal 4."
+      },
+      "statement_b": {
+        "doc_id": "DOC-10",
+        "page": 1,
+        "quote": "Passenger Elena Rostova cleared border control on October 25, 2024 with boarding pass stamped departure date October 25, 2024."
+      },
+      "explanation": "DOC-09 indicates flight LH-402 departure was scheduled for October 24, 2024, whereas DOC-10 border control record establishes that Elena Rostova departed and arrived on October 25, 2024.",
+      "verified": true
+    },
+    {
+      "contradiction_id": "CONTR-02",
+      "type": "alibi",
+      "statement_a": {
+        "doc_id": "DOC-03",
+        "page": 1,
+        "quote": "I was conducting the perimeter security patrol on the second floor gallery from 22:15 to 22:45."
+      },
+      "statement_b": {
+        "doc_id": "DOC-06",
+        "page": 1,
+        "quote": "Card Reader #04 [Basement Vault B2] authorized access for Badge #772 (Marcus Vance) at 22:31:14."
+      },
+      "explanation": "Marcus Vance claimed under interview that he was continuously on the second floor gallery between 22:15 and 22:45, but electronic audit logs record him swiping into the basement vault at 22:31:14.",
+      "verified": true
+    },
+    {
+      "contradiction_id": "CONTR-03",
+      "type": "amount",
+      "statement_a": {
+        "doc_id": "DOC-07",
+        "page": 1,
+        "quote": "Total authorized escrow disbursement amount: $45,000 USD."
+      },
+      "statement_b": {
+        "doc_id": "DOC-08",
+        "page": 1,
+        "quote": "Deposit credited to Blackwood Holdings LLC in the amount of $75,000 USD."
+      },
+      "explanation": "The authorization memo in DOC-07 specifies an escrow amount of $45,000 USD, whereas the receiving deposit confirmation in DOC-08 records an incoming credit of $75,000 USD.",
+      "verified": true
+    },
+    {
+      "contradiction_id": "CONTR-04",
+      "type": "other",
+      "statement_a": {
+        "doc_id": "DOC-02",
+        "page": 1,
+        "quote": "I have never spoken with or contacted Elena Rostova prior to or following the incident."
+      },
+      "statement_b": {
+        "doc_id": "DOC-05",
+        "page": 1,
+        "quote": "Outgoing call from +1-555-0143 (Arthur Finch) to +1-555-0198 (Elena Rostova) duration 08m 12s."
+      },
+      "explanation": "Arthur Finch denies ever having spoken with or contacted Elena Rostova, directly contradicted by subpoenaed telecom logs showing an 8-minute call from Finch's number to Rostova's number on October 14, 2024.",
+      "verified": true
+    }
+  ]
+}
