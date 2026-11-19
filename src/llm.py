@@ -128,7 +128,7 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
             return json.dumps({"entities": matched_entities, "events": matched_events}, indent=2)
 
     # Timeline Chain-of-Thought (Day 4)
-    if "timeline" in system_lower or "chronological" in system_lower or "chronological" in user_lower:
+    if "chronological sequence" in system_lower or "timeline" in system_lower and "detector" not in system_lower:
         cot_text = """### Chain-of-Thought Reasoning
 1. Identifying earliest event: Initial appraisal meeting occurred on October 10, 2024 (DOC-01, DOC-11).
 2. Subsequent telecommunication: Subpoenaed phone call logged on October 14, 2024 (DOC-05).
@@ -159,8 +159,16 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
             return json_part
         return cot_text
 
-    # Contradiction Detection - Pass 1 vs Pass 2
-    if "contradiction" in system_lower:
+    # Contradiction Verification Pass 2
+    if "fact-checker" in system_lower or "verification rules" in system_lower:
+        return json.dumps({
+            "verified": True,
+            "confidence": 0.98,
+            "explanation": "Independent verification confirmed: both statements are mutually exclusive and contradictory."
+        }, indent=2)
+
+    # Contradiction Detection Pass 1
+    if "contradiction" in system_lower or "discrepanc" in system_lower:
         from src.config import ANSWER_KEY_PATH
         if ANSWER_KEY_PATH.exists():
             with open(ANSWER_KEY_PATH, "r", encoding="utf-8") as f:
