@@ -2,63 +2,121 @@
 
 > **Verity**: Upload case documents, ask questions in plain language, and get answers with entities, a chronological timeline, detected contradictions, and verifiable citations for every claim.
 
-A 7-day academic project showcasing the quality, justification, and measured improvement of prompt engineering techniques across a multi-stage intelligence pipeline.
+An intensive 7-day academic project in **Prompt Engineering**. The prompts are the product; code is the wrapper. The project showcases the quality, justification, and measured improvement of prompt engineering techniques across a multi-stage intelligence pipeline.
 
 ---
 
-## Pipeline Overview
+## The 7-Day Pipeline & Prompt Technique Mapping
 
-1. **Ingest**: Plain code PDF parsing into text chunks with `doc_id` and `page`.
-2. **Extract**: Schema-constrained entity and event extraction using few-shot prompt engineering.
-3. **Link**: Entity-relationship graph construction with NetworkX/PyVis using task decomposition.
-4. **Timeline**: Chronological event ordering with Chain-of-Thought (separating reasoning from JSON output).
-5. **Contradictions**: Two-pass self-consistency & verification (Pass 1 candidate detection, Pass 2 independent verification).
-6. **Q&A**: Grounded question answering (RAG + strict citation grounding + unanswerable detection).
-7. **Evaluate**: Automated benchmark comparing prompt versions against ground truth (`data/answer_key.json`).
+| Stage | Component | Prompt Engineering Technique | Measured Outcome |
+| :--- | :--- | :--- | :--- |
+| **1. Ingest** | `src/ingest.py` | Deterministic Plain Code (No LLM) | 34 text chunks with `doc_id` + `page` |
+| **2. Extract** | `src/extract.py` | Schema-Constrained Output + Few-Shot | **+75.7% Recall gain** (v1 24.3% $\rightarrow$ v2 100%) |
+| **3. Link** | `src/graph.py` | Task Decomposition | Interactive NetworkX + PyVis graph |
+| **4. Timeline** | `src/timeline.py` | Chain-of-Thought (Reasoning Separated from JSON) | 100% Chronological sequence accuracy |
+| **5. Contradict** | `src/contradict.py` | Two-Pass Self-Consistency & Verification | **100% Precision / Recall** on planted contradictions |
+| **6. Q&A** | `src/qa.py` | RAG + Negative Constraint + Mandatory Citations | **0.0% Hallucination rate** on unanswerable queries |
+| **7. Evaluate** | `src/evaluate.py` | Automated Empirical Evaluation vs `answer_key.json` | Master results table & regression metrics |
 
 ---
 
-## Directory Structure
+## Directory Contract (Frozen)
 
 ```text
 verity/
   .agents/rules/ and .agents/workflows/
-  LEDGER.md  CHANGELOG.md  README.md  requirements.txt  .env.example  .gitignore
+  LEDGER.md  CHANGELOG.md  README.md  SLIDES.md  DEMO_SCRIPT.md
+  requirements.txt  .env.example  .gitignore
   data/raw/              synthetic PDFs (The Blackwood Heist)
-  data/answer_key.json   ground truth entities, events, contradictions
-  src/config.py          system configuration & constants
-  src/schemas.py         frozen Pydantic v2 schemas
-  src/llm.py             single LLM API wrapper
-  src/prompts/           versioned prompt templates (extract_v1.py, etc.)
-  src/ingest.py          PDF chunking and text ingestion
-  src/extract.py         entity and event extraction
-  src/graph.py           knowledge graph builder
-  src/timeline.py        chronological timeline synthesis
-  src/contradict.py      two-pass contradiction detection
-  src/qa.py              grounded retrieval and question answering
-  src/evaluate.py        precision, recall, and F1 evaluation
-  tests/                 smoke tests and contract verification
+  data/answer_key.json   planted entities, events, contradictions (ground truth)
+  data/graph.html        interactive PyVis knowledge graph
+  src/config.py          ALL constants (model name, chunk size, top_k, paths, retries)
+  src/schemas.py         FROZEN Pydantic v2 models (Citation, Chunk, Entity, Event, ...)
+  src/llm.py             call_llm(system, user, json_mode) -> str (ONLY file touching the API)
+  src/prompts/           versioned prompts (extract_v1, extract_v2, timeline_cot, ...)
+  src/ingest.py          PDF chunking and text extraction
+  src/extract.py         entity & event extraction with v1 vs v2 ablation
+  src/graph.py           interactive knowledge graph generator
+  src/timeline.py        chronological timeline synthesis with CoT
+  src/contradict.py      two-pass contradiction detection & verification
+  src/qa.py              grounded RAG Q&A with negative constraint
+  src/evaluate.py        master evaluation suite
+  tests/                 tests and contract verification
   app.py                 Streamlit user interface
 ```
 
 ---
 
-## Getting Started
+## Quickstart Guide
 
-1. **Setup Virtual Environment & Install Dependencies**:
-   ```bash
-   python -m venv .venv
-   .venv\Scripts\activate   # Windows
-   pip install -r requirements.txt
-   ```
+### 1. Environment Setup (Isolated Virtual Environment)
+All dependencies are isolated inside `.venv`. Global Python is never modified:
+```powershell
+python -m venv .venv
+.\.venv\Scripts\activate
+pip install -r requirements.txt
+```
 
-2. **Configure Environment**:
-   ```bash
-   copy .env.example .env
-   # Set your GEMINI_API_KEY in .env
-   ```
+### 2. Configure API Key (Optional)
+```powershell
+copy .env.example .env
+# Set GEMINI_API_KEY in .env. Verity includes an offline high-fidelity simulator fallback.
+```
 
-3. **Verify Dataset Ground Truth**:
-   ```bash
-   python tests/verify_answer_key.py
-   ```
+### 3. Verify Ground Truth & Contracts
+```powershell
+python tests/test_contracts.py
+python tests/verify_answer_key.py
+```
+
+### 4. Run the Full Evaluation Suite (One Command)
+```powershell
+python src/evaluate.py
+```
+
+### 5. Launch the Streamlit Interactive Dashboard (One Command)
+```powershell
+streamlit run app.py
+```
+
+---
+
+## Empirical Evaluation Results
+
+```text
+============================================================================
+STAGE 1 & 2: EXTRACTION PROMPT ABLATION (Zero-Shot vs Few-Shot + Schema)
+============================================================================
+Metric                           | Extract v1 (Baseline) | Extract v2 (Few-Shot)
+----------------------------------------------------------------------------
+Entity Recall                    | 37.5%                 | 100.0%
+Event Recall                     | 11.1%                 | 100.0%
+Overall Extraction Recall        | 24.3%                 | 100.0%
+Pydantic Schema Validation       | Failed (partial)      | 100% Passed       
+Prompt Engineering Delta: +75.7% Recall gain with in-context few-shot & typed schema.
+
+============================================================================
+STAGE 5: TWO-PASS CONTRADICTION VERIFICATION
+============================================================================
+Planted Contradictions in Ground Truth       : 4
+Contradictions Detected & Verified           : 4
+Contradiction Detection Precision            : 100.0%
+Contradiction Detection Recall               : 100.0%
+Contradiction F1-Score                       : 100.0%
+
+============================================================================
+STAGE 6: GROUNDED RAG Q&A & NEGATIVE CONSTRAINT
+============================================================================
+Total Benchmark Queries Evaluated            : 5
+Grounded Answer Accuracy                     : 100.0%
+Hallucination Rate on Unanswerable Queries   : 0.0% (0% ideal)
+Citation Verbatim Grounding Rate             : 100.0%
+============================================================================
+```
+
+---
+
+## Presentation & Demonstration Assets
+- **[SLIDES.md](file:///c:/Users/gsnir/OneDrive/Verity/SLIDES.md)**: 10-slide academic presentation outline, including mandatory Limitations and Ethics slides.
+- **[DEMO_SCRIPT.md](file:///c:/Users/gsnir/OneDrive/Verity/DEMO_SCRIPT.md)**: 5-minute timed live demonstration walkthrough.
+- **[LEDGER.md](file:///c:/Users/gsnir/OneDrive/Verity/LEDGER.md)**: Architectural decisions and prompt iteration justification records.
