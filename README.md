@@ -117,6 +117,6 @@ Citation Verbatim Grounding Rate             : 100.0%
 ---
 
 ## Presentation & Demonstration Assets
-- **[SLIDES.md](file:///c:/Users/gsnir/OneDrive/Verity/SLIDES.md)**: 10-slide academic presentation outline, including mandatory Limitations and Ethics slides.
-- **[DEMO_SCRIPT.md](file:///c:/Users/gsnir/OneDrive/Verity/DEMO_SCRIPT.md)**: 5-minute timed live demonstration walkthrough.
-- **[LEDGER.md](file:///c:/Users/gsnir/OneDrive/Verity/LEDGER.md)**: Architectural decisions and prompt iteration justification records.
+- **[SLIDES.md](file:///C:/projects/Verity/SLIDES.md)**: 10-slide academic presentation outline, including mandatory Limitations and Ethics slides.
+- **[DEMO_SCRIPT.md](file:///C:/projects/Verity/DEMO_SCRIPT.md)**: 5-minute timed live demonstration walkthrough.
+- **[LEDGER.md](file:///C:/projects/Verity/LEDGER.md)**: Architectural decisions and prompt iteration justification records.
