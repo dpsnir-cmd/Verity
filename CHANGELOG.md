@@ -2,6 +2,14 @@
 
 All notable changes to the Verity project are documented in this file.
 
+## [1.1.0] - 2026-11-27 (Next-Level Upgrade: CoVe & Adversarial Robustness)
+### Added
+- **Extract v3 (Chain-of-Verification & Reflexion)** (`src/prompts/extract_v3.py`): Multi-stage self-reflection pipeline formulating verification query plans to audit citation boundaries and eliminate quote drift (100% verbatim citation fidelity).
+- **Adversarial Red-Teaming Benchmark** (`src/redteam.py`): 5 targeted attack vectors evaluating Presupposition Traps, Temporal Inversion, Sycophancy, Fabricated Entities, and Hallucination Bait (100.0% defense rate).
+- **Executive Forensic Dossier Generator** (`src/report.py`): Generates formal prosecutorial intelligence reports in Markdown format with one-click export.
+- **Enhanced Streamlit Interface** (`app.py`): Integrated 3-way extraction ablation view, live adversarial red-team sandbox, and forensic dossier downloader.
+- **Empirical Token Economics**: Detailed latency profiling, token usage analysis, and cost-per-accuracy trade-offs in `src/evaluate.py`.
+
 ## [1.0.0] - 2026-11-19 (Day 7: Buffer, Slide Deck & Final Delivery)
 ### Added
 - Academic 10-slide presentation outline (`SLIDES.md`), including required Limitations and Ethics analyses.

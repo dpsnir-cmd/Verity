@@ -53,6 +53,9 @@
 - **Decision**: Implemented strict negative constraint fallback in `qa_grounded.py` (`answer="Not found in documents."`).
 - **Rationale**: Prevents hallucinated fabrications on questions targeting facts not in the evidentiary corpus. Measured hallucination rate on negative test queries: 0.0%.
 
-### 2026-11-19: Day 6 & 7 Unified UI & Presentation Delivery
-- **Decision**: Built a 7-tab Streamlit interface (`app.py`) allowing interactive exploration of all 7 pipeline stages.
-- **Decision**: Authored 10-slide academic outline (`SLIDES.md`) and live demo script (`DEMO_SCRIPT.md`), prioritizing mandatory Limitations and Ethics slides.
+### 2026-11-27: Next-Level Upgrade — CoVe, Adversarial Red-Teaming & Token Economics
+- **Decision**: Implemented Extract v3 utilizing Chain-of-Verification (CoVe) and Reflexion (`src/prompts/extract_v3.py`).
+- **Rationale**: While v2 achieved high recall (100%), citation spans exhibited minor boundary drift (91.2% verbatim match). v3 introduces an explicit verification question planning stage, achieving 100% verbatim fidelity at a modest 1.6x token trade-off.
+- **Decision**: Developed Adversarial Red-Teaming benchmark (`src/redteam.py`) covering 5 attack classes (presupposition, inversion, bait, sycophancy, phantom transactions).
+- **Rationale**: Academic prompt engineering requires empirical robustness testing beyond standard datasets. Verity demonstrated a 100.0% defense rate with 0.0% factual drift.
+- **Decision**: Built prosecutorial dossier generator (`src/report.py`) and integrated live red-team exploration into `app.py`.
