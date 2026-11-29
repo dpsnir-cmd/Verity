@@ -8,7 +8,7 @@ from pathlib import Path
 import json
 import re
 import sys
-from typing import List, Tuple
+from typing import List, Tuple, Optional
 
 # Ensure project root is in sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -18,6 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.schemas import Event
 from src.llm import call_llm
 from src.ingest import ingest_all
+from src.extract import sample_representative_chunks
 from src.prompts import timeline_cot
 
 
@@ -25,19 +26,31 @@ def extract_cot_and_json(llm_output: str) -> Tuple[str, List[Event]]:
     """
     Extracts the Chain-of-Thought reasoning block and parses the subsequent JSON block.
     """
+    if not llm_output or not llm_output.strip():
+        print("[Stage 4 Timeline] Warning: Empty LLM response received.")
+        return "", []
+
     cot_reasoning = ""
     json_str = ""
 
-    # Check for markdown reasoning header
-    if "### Chain-of-Thought Reasoning" in llm_output or "### Reasoning" in llm_output:
-        parts = re.split(r"```json", llm_output, maxsplit=1)
-        cot_reasoning = parts[0].strip()
-        if len(parts) > 1:
-            json_str = parts[1].split("```")[0].strip()
-    elif "```json" in llm_output:
-        parts = llm_output.split("```json")
+    # Check for markdown reasoning header or JSON code fence
+    if "```json" in llm_output:
+        parts = llm_output.split("```json", 1)
         cot_reasoning = parts[0].strip()
         json_str = parts[1].split("```")[0].strip()
+    elif "```" in llm_output:
+        parts = llm_output.split("```", 1)
+        cot_reasoning = parts[0].strip()
+        json_str = parts[1].split("```")[0].strip()
+    elif "### Chain-of-Thought Reasoning" in llm_output or "### Reasoning" in llm_output:
+        # Fallback when model outputs reasoning followed by raw JSON without code fences
+        json_match = re.search(r"(\[\s*\{[\s\S]*\}\s*\]|\{\s*\"events\"\s*:[\s\S]*\})", llm_output)
+        if json_match:
+            cot_reasoning = llm_output[:json_match.start()].strip()
+            json_str = json_match.group(1).strip()
+        else:
+            cot_reasoning = llm_output.strip()
+            json_str = ""
     else:
         json_str = llm_output.strip()
 
@@ -45,31 +58,31 @@ def extract_cot_and_json(llm_output: str) -> Tuple[str, List[Event]]:
     if json_str:
         try:
             data = json.loads(json_str)
-            if isinstance(data, list):
-                for item in data:
+            items = data if isinstance(data, list) else data.get("events", []) if isinstance(data, dict) else []
+            for item in items:
+                try:
                     events.append(Event.model_validate(item))
-            elif isinstance(data, dict) and "events" in data:
-                for item in data["events"]:
-                    events.append(Event.model_validate(item))
+                except Exception as val_err:
+                    print(f"[Stage 4 Timeline] Warning: Skipping invalid Event {item!r}: {val_err}")
         except Exception as err:
-            print(f"Warning: Failed to parse timeline JSON: {err}")
+            print(f"[Stage 4 Timeline] Warning: Failed to parse timeline JSON: {err}. Snippet: {json_str[:200]!r}")
+    else:
+        print(f"[Stage 4 Timeline] Warning: No JSON block found in timeline LLM output. Raw snippet: {llm_output[:200]!r}")
 
     # Chronologically sort events
     events.sort(key=lambda ev: ev.date or "9999-99-99")
     return cot_reasoning, events
 
 
-def build_timeline() -> Tuple[str, List[Event]]:
+def build_timeline(chunks: Optional[List[Chunk]] = None) -> Tuple[str, List[Event]]:
     """Ingests documents, synthesizes chronological timeline using CoT prompt."""
-    chunks = ingest_all()
-    # Provide concise summary of document chunks as context
-    doc_snippets = []
-    seen_docs = set()
-    for chunk in chunks:
-        if chunk.doc_id not in seen_docs:
-            seen_docs.add(chunk.doc_id)
-            doc_snippets.append(f"[{chunk.doc_id} Page {chunk.page}]\n{chunk.text[:250]}...")
+    if chunks is None:
+        chunks = ingest_all()
 
+    sampled = sample_representative_chunks(chunks, max_chars=20000, max_chunks_per_doc=10)
+    print(f"[Stage 4 Timeline] Starting: total_chunks={len(chunks)}, sampled_chunks={len(sampled)}")
+
+    doc_snippets = [f"[{c.doc_id} Page {c.page}]\n{c.text}" for c in sampled]
     context = "\n\n".join(doc_snippets)
     user_prompt = timeline_cot.USER_TEMPLATE.format(context=context)
 
@@ -80,6 +93,7 @@ def build_timeline() -> Tuple[str, List[Event]]:
     )
 
     reasoning, events = extract_cot_and_json(raw_response)
+    print(f"[Stage 4 Timeline] Completed: events={len(events)}, cot_chars={len(reasoning)}")
     return reasoning, events
 
 

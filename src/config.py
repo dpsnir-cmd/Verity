@@ -18,9 +18,10 @@ DATA_DIR = PROJECT_ROOT / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
 ANSWER_KEY_PATH = DATA_DIR / "answer_key.json"
 CHROMA_PERSIST_DIR = PROJECT_ROOT / "chroma_db"
+DB_PATH = DATA_DIR / "verity.db"
 
 # LLM Configuration
-DEFAULT_MODEL = os.getenv("VERITY_MODEL", "gemini-2.5-flash")
+DEFAULT_MODEL = os.getenv("VERITY_MODEL", os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"))
 LLM_TEMPERATURE = 0.0
 LLM_MAX_RETRIES = 3
 LLM_TIMEOUT_SECONDS = 30

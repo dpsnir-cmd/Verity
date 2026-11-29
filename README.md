@@ -74,9 +74,23 @@ python tests/verify_answer_key.py
 python src/evaluate.py
 ```
 
-### 5. Launch the Streamlit Interactive Dashboard (One Command)
+### 5. Launch the Forensic Intelligence Case Room (FastAPI + React 3-Pane UI)
+
+Start the FastAPI backend:
 ```powershell
-streamlit run app.py
+.\.venv\Scripts\uvicorn src.api:app --reload --port 8000
+```
+
+In a separate terminal, launch the React + Vite frontend:
+```powershell
+Set-Location frontend
+npm.cmd run dev
+```
+Open [http://localhost:5173](http://localhost:5173) in your browser to interact with the full 3-Pane Forensic Case Room (Entity Dossier, Timeline with CoT reasoning, Contradiction clash matrix, Knowledge Graph, Grounded Q&A, and real-time verbatim citation highlighting).
+
+### 6. Launch the Streamlit Interactive Dashboard
+```powershell
+.\.venv\Scripts\streamlit run app.py
 ```
 
 ---

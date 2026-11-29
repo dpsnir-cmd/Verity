@@ -27,9 +27,15 @@ ENV/
 .env
 *.local
 
-# ChromaDB & Vector Store
+# ChromaDB & Vector Store & SQLite
 chroma_db/
 *.sqlite3
+*.db
+data/cases/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
 
 # Streamlit
 .streamlit/

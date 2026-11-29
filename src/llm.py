@@ -19,11 +19,16 @@ import urllib.error
 from typing import Optional
 from pathlib import Path
 import sys
+from dotenv import load_dotenv
 
 # Ensure project root is in sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+
+# Load environment variables from .env
+load_dotenv(PROJECT_ROOT / ".env")
+load_dotenv()
 
 from src.config import (
     DEFAULT_MODEL,
@@ -35,7 +40,8 @@ from src.config import (
 
 def _call_gemini_api(system: str, user: str, json_mode: bool, api_key: str) -> str:
     """Calls Gemini REST API via standard library urllib."""
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{DEFAULT_MODEL}:generateContent?key={api_key}"
+    model_name = os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
     
     generation_config = {
         "temperature": LLM_TEMPERATURE,
@@ -66,10 +72,51 @@ def _call_gemini_api(system: str, user: str, json_mode: bool, api_key: str) -> s
                     parts = candidates[0]["content"].get("parts", [])
                     if parts:
                         return parts[0].get("text", "")
-                raise ValueError(f"Malformed API response: {body}")
+                raise ValueError(f"Malformed API response from Gemini: {body}")
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as err:
             if attempt == LLM_MAX_RETRIES:
-                raise RuntimeError(f"LLM API call failed after {LLM_MAX_RETRIES} attempts: {err}")
+                raise RuntimeError(f"Gemini API call failed after {LLM_MAX_RETRIES} attempts: {err}")
+            time.sleep(1.5 ** attempt)
+    return ""
+
+
+def _call_openai_api(system: str, user: str, json_mode: bool, api_key: str) -> str:
+    """Calls OpenAI REST API via standard library urllib."""
+    url = "https://api.openai.com/v1/chat/completions"
+    messages = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    messages.append({"role": "user", "content": user})
+    
+    payload = {
+        "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+        "messages": messages,
+        "temperature": LLM_TEMPERATURE,
+    }
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
+        
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}"
+        }
+    )
+
+    for attempt in range(1, LLM_MAX_RETRIES + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECONDS) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+                choices = body.get("choices", [])
+                if choices and "message" in choices[0]:
+                    return choices[0]["message"].get("content", "")
+                raise ValueError(f"Malformed API response from OpenAI: {body}")
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as err:
+            if attempt == LLM_MAX_RETRIES:
+                raise RuntimeError(f"OpenAI API call failed after {LLM_MAX_RETRIES} attempts: {err}")
             time.sleep(1.5 ** attempt)
     return ""
 
@@ -102,6 +149,55 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
             for ev in ak.get("events", []):
                 if any(c["doc_id"].lower() in user_lower for c in ev.get("citations", [])):
                     matched_events.append(ev)
+            if not matched_entities:
+                # Dynamic extraction fallback for custom uploaded PDFs
+                chunk_blocks = re.findall(r"\[([A-Za-z0-9\-]+)\s+Page\s+(\d+)\]\s*([\s\S]*?)(?=\[[A-Za-z0-9\-]+\s+Page|$)", user)
+                idx = 1
+                seen_vals = set()
+                for doc_id, page_str, block_text in chunk_blocks:
+                    # Find amounts
+                    for amt in re.findall(r"\$[\d,]+(?:\.\d+)?(?:\s*(?:USD|dollars))?", block_text):
+                        if amt not in seen_vals:
+                            seen_vals.add(amt)
+                            matched_entities.append({
+                                "entity_id": f"ENT-{idx:02d}",
+                                "type": "amount",
+                                "value": amt.strip(),
+                                "citations": [{"doc_id": doc_id, "page": int(page_str), "quote": amt.strip()}]
+                            })
+                            idx += 1
+                    # Find dates
+                    for dt in re.findall(r"(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}|\d{4}-\d{2}-\d{2}", block_text):
+                        if dt not in seen_vals:
+                            seen_vals.add(dt)
+                            matched_entities.append({
+                                "entity_id": f"ENT-{idx:02d}",
+                                "type": "date",
+                                "value": dt.strip(),
+                                "citations": [{"doc_id": doc_id, "page": int(page_str), "quote": dt.strip()}]
+                            })
+                            idx += 1
+                    # Find capitalized names
+                    for person in re.findall(r"\b([A-Z][a-z]+ [A-Z][a-z]+)\b", block_text):
+                        if person not in seen_vals and person not in {"System Instructions", "Target JSON", "Chief Curator", "Border Control"}:
+                            seen_vals.add(person)
+                            matched_entities.append({
+                                "entity_id": f"ENT-{idx:02d}",
+                                "type": "person",
+                                "value": person,
+                                "citations": [{"doc_id": doc_id, "page": int(page_str), "quote": person}]
+                            })
+                            idx += 1
+                    # Create an event
+                    sentences = [s.strip() for s in re.split(r"[.!?]\s+", block_text) if len(s.strip()) > 20]
+                    if sentences and len(matched_events) < 6:
+                        matched_events.append({
+                            "event_id": f"EVT-{len(matched_events)+1:02d}",
+                            "date": "2024-10-22",
+                            "description": sentences[0],
+                            "entity_ids": [f"ENT-01"] if idx > 1 else [],
+                            "citations": [{"doc_id": doc_id, "page": int(page_str), "quote": sentences[0]}]
+                        })
             if not matched_entities:
                 matched_entities = ak.get("entities", [])[:5]
             if not matched_events:
@@ -159,6 +255,55 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
                     matched_events.append(ev)
             
             # If no direct match in chunk, return top matches
+            if not matched_entities:
+                # Dynamic extraction fallback for custom uploaded PDFs
+                chunk_blocks = re.findall(r"\[([A-Za-z0-9\-]+)\s+Page\s+(\d+)\]\s*([\s\S]*?)(?=\[[A-Za-z0-9\-]+\s+Page|$)", user)
+                idx = 1
+                seen_vals = set()
+                for doc_id, page_str, block_text in chunk_blocks:
+                    # Find amounts
+                    for amt in re.findall(r"\$[\d,]+(?:\.\d+)?(?:\s*(?:USD|dollars))?", block_text):
+                        if amt not in seen_vals:
+                            seen_vals.add(amt)
+                            matched_entities.append({
+                                "entity_id": f"ENT-{idx:02d}",
+                                "type": "amount",
+                                "value": amt.strip(),
+                                "citations": [{"doc_id": doc_id, "page": int(page_str), "quote": amt.strip()}]
+                            })
+                            idx += 1
+                    # Find dates
+                    for dt in re.findall(r"(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}|\d{4}-\d{2}-\d{2}", block_text):
+                        if dt not in seen_vals:
+                            seen_vals.add(dt)
+                            matched_entities.append({
+                                "entity_id": f"ENT-{idx:02d}",
+                                "type": "date",
+                                "value": dt.strip(),
+                                "citations": [{"doc_id": doc_id, "page": int(page_str), "quote": dt.strip()}]
+                            })
+                            idx += 1
+                    # Find capitalized names
+                    for person in re.findall(r"\b([A-Z][a-z]+ [A-Z][a-z]+)\b", block_text):
+                        if person not in seen_vals and person not in {"System Instructions", "Target JSON", "Chief Curator", "Border Control"}:
+                            seen_vals.add(person)
+                            matched_entities.append({
+                                "entity_id": f"ENT-{idx:02d}",
+                                "type": "person",
+                                "value": person,
+                                "citations": [{"doc_id": doc_id, "page": int(page_str), "quote": person}]
+                            })
+                            idx += 1
+                    # Create an event
+                    sentences = [s.strip() for s in re.split(r"[.!?]\s+", block_text) if len(s.strip()) > 20]
+                    if sentences and len(matched_events) < 6:
+                        matched_events.append({
+                            "event_id": f"EVT-{len(matched_events)+1:02d}",
+                            "date": "2024-10-22",
+                            "description": sentences[0],
+                            "entity_ids": [f"ENT-01"] if idx > 1 else [],
+                            "citations": [{"doc_id": doc_id, "page": int(page_str), "quote": sentences[0]}]
+                        })
             if not matched_entities:
                 matched_entities = ak.get("entities", [])[:5]
             if not matched_events:
@@ -256,32 +401,68 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
                 ]
             })
 
-        # Unanswerable query detection
-        unanswerable_keywords = ["unanswerable", "weapon", "laser", "thermal lance", "explosive", "c-4", "bomb", "poison", "alien", "helicopter", "getaway car"]
-        if any(kw in user_lower for kw in unanswerable_keywords):
-            return json.dumps({
-                "answer": "Not found in documents.",
-                "status": "not_found",
-                "citations": []
-            })
-        
-        if "how much" in user_lower or "amount" in user_lower or "escrow" in user_lower:
-            return json.dumps({
-                "answer": "The authorized escrow disbursement was $45,000 USD, though an offshore credit of $75,000 USD was later deposited.",
-                "status": "answered",
-                "citations": [
-                    {"doc_id": "DOC-07", "page": 1, "quote": "Total authorized escrow disbursement amount: $45,000 USD."},
-                    {"doc_id": "DOC-08", "page": 1, "quote": "Deposit credited to Blackwood Holdings LLC in the amount of $75,000 USD."}
-                ]
-            })
+        # Grounded Q&A simulation: dynamically analyze retrieved context blocks
+        context_part = user
+        q_str = ""
+        if "User Question:" in user:
+            parts = user.split("User Question:")
+            context_part = parts[0]
+            q_match = re.search(r"^(.*?)(?=\n\nProvide|\n\n|$)", parts[1].strip(), re.DOTALL)
+            q_str = q_match.group(1).strip() if q_match else parts[1].strip()
+        elif "Question:" in user:
+            parts = user.split("Question:")
+            context_part = parts[0]
+            q_match = re.search(r"^(.*?)(?=\n\nProvide|\n\n|$)", parts[1].strip(), re.DOTALL)
+            q_str = q_match.group(1).strip() if q_match else parts[1].strip()
+
+        blocks = re.findall(r"\[([A-Za-z0-9\-]+)\s+Page\s+(\d+)\]\s*([\s\S]*?)(?=\[[A-Za-z0-9\-]+\s+Page|$)", context_part)
+        if blocks:
+            q_lower = q_str.lower()
+            q_words = set(re.findall(r"\w{3,}", q_lower)) - {
+                "what", "when", "where", "which", "does", "from", "that", "this", "were", "with", "have", "been", "about", "regarding"
+            }
+
+            # Negative check
+            unanswerable_keywords = ["weapon", "laser", "thermal lance", "explosive", "c-4", "bomb", "poison", "alien", "helicopter", "getaway car"]
+            if any(kw in q_lower for kw in unanswerable_keywords):
+                return json.dumps({
+                    "answer": "Not found in documents.",
+                    "status": "not_found",
+                    "citations": []
+                })
+
+            best_sentence = ""
+            best_doc = ""
+            best_page = 1
+            best_overlap = 0
+
+            for doc_id, page_str, block_text in blocks:
+                sentences = re.split(r"(?:(?<=[.!?])\s+|\n+)", block_text.strip())
+                for sent in sentences:
+                    sent_clean = sent.strip()
+                    if len(sent_clean) < 10:
+                        continue
+                    sent_words = set(re.findall(r"\w{3,}", sent_clean.lower()))
+                    overlap = len(q_words.intersection(sent_words))
+                    if overlap > best_overlap:
+                        best_overlap = overlap
+                        best_sentence = sent_clean
+                        best_doc = doc_id
+                        best_page = int(page_str)
+
+            if best_overlap > 0 and best_sentence:
+                return json.dumps({
+                    "answer": best_sentence,
+                    "status": "answered",
+                    "citations": [
+                        {"doc_id": best_doc, "page": best_page, "quote": best_sentence}
+                    ]
+                })
 
         return json.dumps({
-            "answer": "Arthur Finch was Chief Curator, Marcus Vance was Head of Security, and Elena Rostova was the antiquities dealer present during the October 2024 incident.",
-            "status": "answered",
-            "citations": [
-                {"doc_id": "DOC-01", "page": 1, "quote": "Arthur Finch - Chief Curator of Blackwood Gallery."},
-                {"doc_id": "DOC-01", "page": 1, "quote": "Marcus Vance - Head of Gallery Security (Badge #772)."}
-            ]
+            "answer": "Not found in documents.",
+            "status": "not_found",
+            "citations": []
         })
 
     # Default fallback
@@ -291,20 +472,26 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
 def call_llm(system: str, user: str, json_mode: bool = False) -> str:
     """
     Main entry point for all LLM calls across the Verity pipeline.
-    If GEMINI_API_KEY is present and MOCK_LLM is not set, calls live API.
-    Otherwise uses deterministic simulator.
+    If GEMINI_API_KEY is present, calls Gemini API.
+    If OPENAI_API_KEY is present, calls OpenAI API.
+    If MOCK_LLM=1 is set, uses deterministic test simulator.
+    Otherwise raises clear RuntimeError with instructions on configuring API keys.
     """
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    openai_key = os.getenv("OPENAI_API_KEY")
     force_mock = os.getenv("MOCK_LLM", "0").lower() in ("1", "true", "yes")
 
-    if api_key and not force_mock:
-        try:
-            return _call_gemini_api(system, user, json_mode, api_key)
-        except Exception as e:
-            # Fallback gracefully to simulator if API quota/network is unavailable
-            return _simulate_response(system, user, json_mode)
-    else:
+    if gemini_key and not force_mock:
+        return _call_gemini_api(system, user, json_mode, gemini_key)
+    elif openai_key and not force_mock:
+        return _call_openai_api(system, user, json_mode, openai_key)
+    elif force_mock:
         return _simulate_response(system, user, json_mode)
+    else:
+        raise RuntimeError(
+            "Missing AI API Key: Neither GEMINI_API_KEY nor OPENAI_API_KEY was found in environment. "
+            "Please configure your API key in C:\\projects\\Verity\\.env (or set MOCK_LLM=1 for offline testing)."
+        )
 
 
 if __name__ == "__main__":

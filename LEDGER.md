@@ -59,3 +59,18 @@
 - **Decision**: Developed Adversarial Red-Teaming benchmark (`src/redteam.py`) covering 5 attack classes (presupposition, inversion, bait, sycophancy, phantom transactions).
 - **Rationale**: Academic prompt engineering requires empirical robustness testing beyond standard datasets. Verity demonstrated a 100.0% defense rate with 0.0% factual drift.
 - **Decision**: Built prosecutorial dossier generator (`src/report.py`) and integrated live red-team exploration into `app.py`.
+
+### 2026-11-27: Architecture Upgrade — FastAPI, SQLite Persistence & 3-Pane Case Room
+- **Decision**: Built a full-stack persistent architecture: FastAPI backend (`src/api.py`), SQLite storage (`src/db.py`), and React + Vite + TypeScript + Tailwind CSS Case Room frontend (`frontend/`).
+- **Rationale**: Elevates the project from a sequential batch script / Streamlit prototype to a professional forensic intelligence platform. Persisting pipeline runs in SQLite eliminates redundant LLM calls on UI reload while preserving all prompt engineering reasoning artifacts.
+- **Preserved Contracts**: `src/schemas.py` remains frozen and untouched. All prompt versions (`extract_v1`, `extract_v2`, `extract_v3`, `timeline_cot`, `contradict_p1`, `contradict_p2`, `qa_grounded`) remain the single source of truth.
+- **Artifact Exposure**: The UI explicitly exposes the Stage 4 raw `### Chain-of-Thought Reasoning` block, Stage 5 Pass 1 vs Pass 2 pruned false positives with explanation verdicts, and Stage 2 empirical ablation tables (v1 vs v2 vs v3).
+- **Global Synchronization**: Clicking any citation badge anywhere across entities, timeline, contradictions, or Q&A synchronizes the document reader to that `doc_id`, `page`, and highlights the exact verbatim quote span using character offsets computed by the backend.
+
+### 2026-11-27: Hex-Style Live Notebook-to-Dashboard Analytical Workflow
+- **Decision**: Implemented Hex-inspired dark analytical workspace design system (`#0B0D12` canvas, `#12151E` sidebars, `#181C27` elevated cards, `#262B3D` hairline borders, `Inter` + `JetBrains Mono` typography, and 3px type left accent borders for entities).
+- **Decision**: Created Dual-Mode Workspace Toggle:
+  1. `Audit Notebook Mode`: For engineers and grading evaluators. Renders the live 7-stage prompt engineering pipeline as modular runnable cells (Stages 1–7) with execution status badges (`READY`, `RUNNING`, `VERIFIED`, `STALE`), execution latency in ms, prompt version toggles (`v1` vs `v2` vs `v3`), raw expandable `### Chain-of-Thought Reasoning` blocks, and Pass 1 pruned false positive audits.
+  2. `Published Brief Mode`: For investigators and executive stakeholders. Hides raw prompt engineering clutter and renders an executive interactive dashboard with verified findings, KPI summary strip, interactive topology graph, chronological timeline, confirmed contradictions, and pinned AI evidence cards.
+- **Decision**: Upgraded Grounded Q&A into an AI Evidence Cell Generator. Natural language queries dynamically spawn persistent interactive evidence blocks into the notebook stream with latency tracking, verbatim citation chips, "Pin to Case Brief", and "Filter Graph".
+- **Decision**: Enforced reactive upstream-to-downstream pipeline updates on PDF uploads and prompt version toggling with per-stage progress indicators.

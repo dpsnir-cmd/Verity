@@ -2,6 +2,31 @@
 
 All notable changes to the Verity project are documented in this file.
 
+## [2.2.0] - 2026-11-27 (Hex-Inspired Live Notebook-to-Dashboard Workflow)
+### Added
+- **Dual-Mode Workspace Architecture**: Prominent segmented switch in Case Header toggling between `Audit Notebook Mode` (for engineers and grading evaluators) and `Published Brief Mode` (for investigators and executive stakeholders).
+- **7-Stage Runnable Pipeline Cells**: Sequential interactive cell stream in `NotebookAuditView.tsx` with execution status badges (`READY`, `RUNNING`, `VERIFIED`, `STALE`), execution latency in ms, prompt version toggling, expandable `### Chain-of-Thought Reasoning` traces, and Pass 1 pruned false positive audits.
+- **AI Evidence Cell Generator**: Grounded Q&A console generates persistent interactive Evidence Cells in the workspace stream with `"LIVE CELL"` badges, clickable citation pills, "Pin to Case Brief", and "Filter Graph".
+- **Published Brief Executive Dashboard**: Clean stakeholder view in `PublishedBriefView.tsx` hiding prompt engineering clutter and presenting a KPI summary strip, interactive topology graph, chronological timeline, confirmed contradiction clash matrix, and pinned AI evidence findings.
+- **Hex Dark Analytical Design System**: Applied Hex tokens (`#0B0D12` canvas, `#12151E` sidebars, `#181C27` elevated cards, `#262B3D` hairline borders, `Inter` + `JetBrains Mono` typography, 3px type left accent borders for entities, and `mark.hex-highlight` amber tint quote highlights).
+- **Reactive Upstream-to-Downstream Updates**: Live pipeline updates on PDF uploads and prompt version toggling with per-stage progress indicators.
+
+## [2.1.0] - 2026-11-27 (Dynamic PDF Uploads & Live Case Execution Addendum)
+### Added
+- Real user PDF file upload endpoint `POST /api/cases/{case_id}/upload` (`multipart/form-data`) saving documents to `data/cases/{case_id}/` and registering chunks in SQLite.
+- Dynamic pipeline execution `POST /api/cases/{case_id}/run` operating on actual case chunks stored in the database with explicit 400 error validation if documents are missing.
+- Dynamic per-case retrieval indexing in `src/qa.py` and `POST /api/cases/{case_id}/qa` executing live RAG queries with negative guardrails against case chunks.
+- Frontend drag-and-drop `UploadModal` supporting arbitrary user PDF ingestion and dynamic case creation.
+- Dynamic Case switcher and "Load Blackwood Heist Sample" benchmark preset button.
+- Comprehensive integration tests in `tests/test_api.py` validating dynamic uploads, case creation, and live query execution (10/10 tests passed).
+
+## [2.0.0] - 2026-11-27 (Full-Stack Case Room & SQLite Persistence)
+### Added
+- FastAPI backend (`src/api.py`) exposing summary, timeline, contradictions, knowledge graph, RAG Q&A, and document text highlight offset endpoints.
+- SQLite persistence layer (`src/db.py`) storing cases, documents, chunks, entities, events with raw CoT reasoning, and two-pass contradictions.
+- Interactive 3-Pane Forensic Case Room in React + Vite + TypeScript + Tailwind CSS (`frontend/`) with global synchronized evidence focus.
+- Verbatim quote character offset calculation and smooth auto-scrolling evidence viewer.
+
 ## [1.1.0] - 2026-11-27 (Next-Level Upgrade: CoVe & Adversarial Robustness)
 ### Added
 - **Extract v3 (Chain-of-Verification & Reflexion)** (`src/prompts/extract_v3.py`): Multi-stage self-reflection pipeline formulating verification query plans to audit citation boundaries and eliminate quote drift (100% verbatim citation fidelity).

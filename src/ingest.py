@@ -5,7 +5,7 @@ NO LLM is used in this stage.
 """
 
 from pathlib import Path
-from typing import List, Generator
+from typing import List, Generator, Optional
 import pymupdf
 import re
 import sys
@@ -58,12 +58,19 @@ def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVE
     return chunks
 
 
-def ingest_document(pdf_path: Path) -> List[Chunk]:
+def ingest_document(pdf_path: Path, doc_id: Optional[str] = None) -> List[Chunk]:
     """
     Extracts text from each page of a single PDF and emits Chunk objects.
     Preserves doc_id and 1-based page numbers.
     """
-    doc_id = pdf_path.stem.split("_")[0]
+    if not doc_id:
+        stem = pdf_path.stem
+        if stem.upper().startswith("DOC-"):
+            doc_id = stem.split("_")[0]
+        else:
+            clean_stem = re.sub(r"[^A-Za-z0-9\-]", "-", stem).strip("-")
+            doc_id = clean_stem.upper() if clean_stem else "DOC-01"
+            
     chunks: List[Chunk] = []
     
     doc = pymupdf.open(str(pdf_path))
