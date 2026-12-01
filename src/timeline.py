@@ -15,7 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.schemas import Event
+from src.schemas import Chunk, Event
 from src.llm import call_llm
 from src.ingest import ingest_all
 from src.extract import sample_representative_chunks
