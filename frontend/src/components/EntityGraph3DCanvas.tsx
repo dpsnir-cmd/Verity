@@ -25,12 +25,15 @@ interface EntityGraph3DCanvasProps {
   hoveredEdgeIdx: number | null;
   focusNodeId: string | null;
   neighborSet: Set<string>;
+  pathNodeIds?: Set<string>;
+  pathEdgeIndices?: Set<number>;
   onSelectNode: (id: string | null) => void;
   onHoverNode: (id: string | null) => void;
   onHoverEdge: (idx: number | null) => void;
   typeColors: Record<string, TypeStyle>;
   resetSignal: number;
   zoomAction: { seq: number; factor: number } | null;
+  theme?: "dark" | "light";
 }
 
 interface SimNode {
@@ -42,15 +45,18 @@ interface SimNode {
   accentHex: string;
   accentColor: THREE.Color;
   group: THREE.Group;
-  coreMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
+  coreMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshPhysicalMaterial>;
   glowSprite: THREE.Sprite;
   ringMesh: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
   labelSprite: THREE.Sprite;
+  labelBaseScale: THREE.Vector2;
   currentOpacity: number;
   currentScale: number;
   currentEmissive: number;
   currentGlow: number;
 }
+
+const CURVE_SEGMENTS = 22;
 
 interface SimEdge {
   index: number;
@@ -58,6 +64,9 @@ interface SimEdge {
   targetId: string;
   weight: number;
   label: string;
+  curvature: number;
+  curveNormal: THREE.Vector3;
+  controlPoint: THREE.Vector3;
   line: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   labelSprite: THREE.Sprite | null;
   currentOpacity: number;
@@ -103,40 +112,59 @@ function createParticleTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createNodeLabelSprite(label: string, accentHex: string): THREE.Sprite {
+function createNodeLabelSprite(
+  label: string,
+  accentHex: string,
+  theme: "dark" | "light" = "dark"
+): { sprite: THREE.Sprite; baseScale: THREE.Vector2 } {
   const dpr = 2;
-  const fontSize = 13 * dpr;
-  const padX = 10 * dpr;
-  const padY = 5 * dpr;
+  const fontSize = 11.5 * dpr;
+  const padX = 9 * dpr;
+  const padY = 4 * dpr;
 
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
-  ctx.font = `600 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
+  ctx.font = `500 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
 
-  const displayLabel = label.length > 26 ? `${label.slice(0, 24)}…` : label;
+  const displayLabel = label.length > 24 ? `${label.slice(0, 22)}…` : label;
   const textWidth = Math.ceil(ctx.measureText(displayLabel).width);
-  const width = Math.max(64, textWidth + padX * 2);
-  const height = fontSize + padY * 2 + 4 * dpr;
+  const width = Math.max(56, textWidth + padX * 2);
+  const height = fontSize + padY * 2 + 2 * dpr;
 
   canvas.width = width;
   canvas.height = height;
 
-  // Pill background for crisp readability over 3D edges
-  const r = 7 * dpr;
-  ctx.fillStyle = "rgba(9, 9, 11, 0.82)";
+  // Lightweight glassmorphic label (translucent frosted fill + subtle hairline border)
+  const r = 6 * dpr;
+  const grad = ctx.createLinearGradient(0, 0, 0, height);
+  if (theme === "light") {
+    grad.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+    grad.addColorStop(1, "rgba(241, 245, 249, 0.88)");
+  } else {
+    grad.addColorStop(0, "rgba(24, 24, 30, 0.54)");
+    grad.addColorStop(1, "rgba(12, 12, 16, 0.42)");
+  }
+  ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.roundRect(1, 1, width - 2, height - 2, r);
   ctx.fill();
 
-  ctx.strokeStyle = `${accentHex}66`;
-  ctx.lineWidth = 1.2 * dpr;
+  // Subtle top glass sheen + hairline border
+  ctx.strokeStyle = theme === "light" ? "rgba(15, 23, 42, 0.14)" : "rgba(255, 255, 255, 0.16)";
+  ctx.lineWidth = 1.0 * dpr;
   ctx.stroke();
 
-  ctx.font = `600 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
+  // Tiny accent dot on left for entity type cue
+  ctx.fillStyle = accentHex;
+  ctx.beginPath();
+  ctx.arc(padX * 0.55, height / 2, 2.2 * dpr, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.font = `500 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#FAFAFA";
-  ctx.fillText(displayLabel, width / 2, height / 2 + 0.5 * dpr);
+  ctx.fillStyle = theme === "light" ? "rgba(15, 23, 42, 0.94)" : "rgba(250, 250, 250, 0.94)";
+  ctx.fillText(displayLabel, width / 2 + 2 * dpr, height / 2 + 0.5 * dpr);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.minFilter = THREE.LinearFilter;
@@ -152,9 +180,10 @@ function createNodeLabelSprite(label: string, accentHex: string): THREE.Sprite {
   const sprite = new THREE.Sprite(material);
   sprite.renderOrder = 10;
   const aspect = width / height;
-  const worldH = 6.2;
-  sprite.scale.set(worldH * aspect, worldH, 1);
-  return sprite;
+  const worldH = 5.4;
+  const baseScale = new THREE.Vector2(worldH * aspect, worldH);
+  sprite.scale.set(baseScale.x, baseScale.y, 1);
+  return { sprite, baseScale };
 }
 
 function createEdgeLabelSprite(label: string): THREE.Sprite {
@@ -211,10 +240,13 @@ function createEdgeLabelSprite(label: string): THREE.Sprite {
   return sprite;
 }
 
-const DEFAULT_CAMERA_POS = new THREE.Vector3(0, 38, 310);
+const DEFAULT_CAMERA_POS = new THREE.Vector3(0, 48, 360);
 const BASE_EDGE_COLOR = new THREE.Color("#94A3B8");
+const LIGHT_BASE_EDGE_COLOR = new THREE.Color("#64748B");
 const HIGHLIGHT_EDGE_COLOR = new THREE.Color("#A78BFA");
+const PATH_EDGE_COLOR = new THREE.Color("#22D3EE");
 const DIM_EDGE_COLOR = new THREE.Color("#3F3F46");
+const LIGHT_DIM_EDGE_COLOR = new THREE.Color("#CBD5E1");
 
 const PARTICLES_PER_EDGE = 3;
 const MAX_FLOW_PARTICLES = 1200;
@@ -227,12 +259,15 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
   hoveredEdgeIdx,
   focusNodeId,
   neighborSet,
+  pathNodeIds,
+  pathEdgeIndices,
   onSelectNode,
   onHoverNode,
   onHoverEdge,
   typeColors,
   resetSignal,
   zoomAction,
+  theme = "dark",
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -243,9 +278,12 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
     hoveredEdgeIdx,
     focusNodeId,
     neighborSet,
+    pathNodeIds,
+    pathEdgeIndices,
     onSelectNode,
     onHoverNode,
     onHoverEdge,
+    theme,
   });
 
   useEffect(() => {
@@ -255,9 +293,12 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
       hoveredEdgeIdx,
       focusNodeId,
       neighborSet,
+      pathNodeIds,
+      pathEdgeIndices,
       onSelectNode,
       onHoverNode,
       onHoverEdge,
+      theme,
     };
   });
 
@@ -332,11 +373,11 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
     cyanRim.position.set(160, -110, -140);
     scene.add(cyanRim);
 
-    // Subtle spatial depth dust
-    const dustCount = 180;
+    // Subtle spatial depth dust / starfield
+    const dustCount = 260;
     const dustPos = new Float32Array(dustCount * 3);
     for (let i = 0; i < dustCount; i++) {
-      const r = 180 + Math.random() * 380;
+      const r = 210 + Math.random() * 440;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       dustPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
@@ -346,10 +387,10 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
     const dustGeo = new THREE.BufferGeometry();
     dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
     const dustMat = new THREE.PointsMaterial({
-      color: 0x71717a,
-      size: 1.8,
+      color: 0xa1a1aa,
+      size: 2.1,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.26,
       depthWrite: false,
     });
     scene.add(new THREE.Points(dustGeo, dustMat));
@@ -581,17 +622,24 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
       if (!sim) return;
 
       const { simNodes, simEdges, nodeMap } = sim;
-      const { focusNodeId: fId, neighborSet: nSet, hoveredEdgeIdx: hEdgeIdx, selectedNodeId: sId, hoveredNodeId: hId } =
-        stateRef.current;
+      const {
+        focusNodeId: fId,
+        neighborSet: nSet,
+        pathNodeIds: pNodes,
+        pathEdgeIndices: pEdges,
+        hoveredEdgeIdx: hEdgeIdx,
+        selectedNodeId: sId,
+        hoveredNodeId: hId,
+      } = stateRef.current;
+      const hasPathMode = Boolean(pNodes && pNodes.size > 0);
 
-      // 1. 3D Force-Directed Physics Step
+      // 1. 3D Force-Directed Physics Step (stronger charge repulsion, wider link distance, per-node collision)
       const count = simNodes.length;
-      const repulsion = 3600;
-      const minSpacing = 40;
-      const springRest = 76;
-      const springK = 2.6;
-      const gravity = 0.85;
-      const damping = Math.pow(0.06, dt); // smooth frame-rate independent damping
+      const repulsion = 14500;
+      const springRest = 120;
+      const springK = 2.0;
+      const gravity = 0.28;
+      const damping = Math.pow(0.055, dt); // smooth frame-rate independent damping
 
       for (let i = 0; i < count; i++) {
         const a = simNodes[i];
@@ -617,9 +665,11 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
           const dist = Math.sqrt(distSq);
           diffVec.divideScalar(dist);
 
+          // Collision radius based on node sizes so spheres & labels never clump or overlap
+          const minCollisionDist = (a.baseRadius + b.baseRadius) * 4.2 + 26;
           let force = repulsion / distSq;
-          if (dist < minSpacing) {
-            force += (minSpacing - dist) * 1.4;
+          if (dist < minCollisionDist) {
+            force += (minCollisionDist - dist) * 2.4;
           }
 
           const impulse = force * dt;
@@ -656,19 +706,32 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
         n.group.position.copy(n.pos);
       }
 
-      // 2. Fluid Hover-to-Highlight Lerp on Nodes
+      // 2. Fluid Hover-to-Highlight & Shortest-Path Lerp on Nodes
       const lerpAlpha = Math.min(1, dt * 10.5);
       for (const n of simNodes) {
+        const isOnPath = hasPathMode && Boolean(pNodes?.has(n.id));
         const isPrimary = n.id === fId;
         const isNeighbor = nSet.has(n.id);
-        const isSelectedOrHovered = n.id === sId || n.id === hId;
+        const isSelectedOrHovered = n.id === sId || n.id === hId || isOnPath;
 
         let targetOpacity = 1.0;
         let targetScale = 1.0;
         let targetEmissive = 0.48;
         let targetGlow = 0.52;
 
-        if (fId !== null) {
+        if (hasPathMode) {
+          if (isOnPath) {
+            targetOpacity = 1.0;
+            targetScale = isPrimary ? 1.28 : 1.2;
+            targetEmissive = 1.3;
+            targetGlow = 0.98;
+          } else {
+            targetOpacity = 0.1;
+            targetScale = 0.78;
+            targetEmissive = 0.12;
+            targetGlow = 0.05;
+          }
+        } else if (fId !== null) {
           if (isPrimary) {
             targetOpacity = 1.0;
             targetScale = 1.24;
@@ -700,8 +763,24 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
         n.glowSprite.scale.setScalar(r * 4.4);
         n.glowSprite.material.opacity = n.currentGlow;
 
-        n.labelSprite.position.set(0, -(r + 6.5), 0);
-        n.labelSprite.material.opacity = Math.max(0.08, n.currentOpacity);
+        n.labelSprite.position.set(0, -(r + 6.8), 0);
+        // Scale and fade labels subtly based on camera distance (full detail on active/neighbors)
+        const camDist = camera.position.distanceTo(n.group.position);
+        const distFactor =
+          isPrimary || isNeighbor
+            ? 1.0
+            : THREE.MathUtils.clamp(1.18 - (camDist - 220) / 520, 0.35, 1.0);
+        const labelOpacity =
+          fId !== null && !isNeighbor
+            ? Math.max(0.06, n.currentOpacity)
+            : Math.max(0.18, n.currentOpacity * distFactor);
+        n.labelSprite.material.opacity = labelOpacity;
+        const labelZoomScale = isPrimary ? 1.12 : THREE.MathUtils.clamp(0.75 + 180 / Math.max(120, camDist), 0.78, 1.12);
+        n.labelSprite.scale.set(
+          n.labelBaseScale.x * labelZoomScale,
+          n.labelBaseScale.y * labelZoomScale,
+          1
+        );
 
         n.ringMesh.visible = isSelectedOrHovered || n.ringMesh.material.opacity > 0.02;
         const ringTarget = isSelectedOrHovered ? 0.9 : 0;
@@ -711,7 +790,7 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
         n.ringMesh.rotation.x = Math.sin(now * 0.0012) * 0.45;
       }
 
-      // 3. Edge Geometry Updates, Highlight Lerp & Directional Flow Particles
+      // 3. Curved Edge Geometry Updates, Highlight Lerp & Directional Flow Particles
       let particleCount = 0;
       const timeSec = now * 0.001;
 
@@ -720,23 +799,37 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
         const b = nodeMap.get(e.targetId);
         if (!a || !b) continue;
 
+        midVec.addVectors(a.pos, b.pos).multiplyScalar(0.5);
+        const chordLen = a.pos.distanceTo(b.pos);
+        e.controlPoint.copy(midVec).addScaledVector(e.curveNormal, chordLen * e.curvature);
+
         const posAttr = e.line.geometry.getAttribute("position") as THREE.BufferAttribute;
-        posAttr.setXYZ(0, a.pos.x, a.pos.y, a.pos.z);
-        posAttr.setXYZ(1, b.pos.x, b.pos.y, b.pos.z);
+        for (let s = 0; s <= CURVE_SEGMENTS; s++) {
+          const t = s / CURVE_SEGMENTS;
+          const invT = 1 - t;
+          const x = invT * invT * a.pos.x + 2 * invT * t * e.controlPoint.x + t * t * b.pos.x;
+          const y = invT * invT * a.pos.y + 2 * invT * t * e.controlPoint.y + t * t * b.pos.y;
+          const z = invT * invT * a.pos.z + 2 * invT * t * e.controlPoint.z + t * t * b.pos.z;
+          posAttr.setXYZ(s, x, y, z);
+        }
         posAttr.needsUpdate = true;
 
+        const isOnPathEdge = hasPathMode && Boolean(pEdges?.has(e.index));
         const isEdgeHovered = hEdgeIdx === e.index;
         const isFocusConnected =
-          fId !== null && (e.sourceId === fId || e.targetId === fId);
-        const isHighlighted = isEdgeHovered || isFocusConnected;
-        const isDimmed = fId !== null && !isHighlighted;
+          !hasPathMode && fId !== null && (e.sourceId === fId || e.targetId === fId);
+        const isHighlighted = hasPathMode ? isOnPathEdge : isEdgeHovered || isFocusConnected;
+        const isDimmed = hasPathMode ? !isOnPathEdge : fId !== null && !isHighlighted;
 
-        const targetOpacity = isHighlighted ? 0.92 : isDimmed ? 0.05 : 0.24;
-        const targetColor = isHighlighted
-          ? HIGHLIGHT_EDGE_COLOR
-          : isDimmed
-            ? DIM_EDGE_COLOR
-            : BASE_EDGE_COLOR;
+        const isLightTheme = stateRef.current.theme === "light";
+        const targetOpacity = isHighlighted ? 0.94 : isDimmed ? 0.05 : isLightTheme ? 0.28 : 0.18;
+        const targetColor = isOnPathEdge
+          ? PATH_EDGE_COLOR
+          : isHighlighted
+            ? HIGHLIGHT_EDGE_COLOR
+            : isDimmed
+              ? (isLightTheme ? LIGHT_DIM_EDGE_COLOR : DIM_EDGE_COLOR)
+              : (isLightTheme ? LIGHT_BASE_EDGE_COLOR : BASE_EDGE_COLOR);
 
         e.currentOpacity += (targetOpacity - e.currentOpacity) * lerpAlpha;
         e.currentHighlight += ((isHighlighted ? 1 : 0) - e.currentHighlight) * lerpAlpha;
@@ -746,23 +839,27 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
         e.line.material.color.copy(e.color);
 
         if (e.labelSprite) {
-          midVec.addVectors(a.pos, b.pos).multiplyScalar(0.5);
-          e.labelSprite.position.copy(midVec);
-          e.labelSprite.position.y += 3.2;
+          // Place label at midpoint of the quadratic bezier curve (t = 0.5)
+          e.labelSprite.position.set(
+            0.25 * a.pos.x + 0.5 * e.controlPoint.x + 0.25 * b.pos.x,
+            0.25 * a.pos.y + 0.5 * e.controlPoint.y + 0.25 * b.pos.y + 2.8,
+            0.25 * a.pos.z + 0.5 * e.controlPoint.z + 0.25 * b.pos.z
+          );
           const labelTarget = isHighlighted ? 0.96 : 0;
           e.labelSprite.material.opacity +=
             (labelTarget - e.labelSprite.material.opacity) * lerpAlpha;
           e.labelSprite.visible = e.labelSprite.material.opacity > 0.03;
         }
 
-        // Emit animated directional light particles along highlighted edges
+        // Emit animated directional light particles along the curved Bezier arc
         if (e.currentHighlight > 0.08 && particleCount + PARTICLES_PER_EDGE <= MAX_FLOW_PARTICLES) {
           const speed = 0.42 + Math.min(0.45, Math.log10(Math.max(1, e.weight)) * 0.15);
           for (let p = 0; p < PARTICLES_PER_EDGE; p++) {
-            const phase = (timeSec * speed + p / PARTICLES_PER_EDGE + e.index * 0.13) % 1;
-            const px = a.pos.x + (b.pos.x - a.pos.x) * phase;
-            const py = a.pos.y + (b.pos.y - a.pos.y) * phase;
-            const pz = a.pos.z + (b.pos.z - a.pos.z) * phase;
+            const t = (timeSec * speed + p / PARTICLES_PER_EDGE + e.index * 0.13) % 1;
+            const invT = 1 - t;
+            const px = invT * invT * a.pos.x + 2 * invT * t * e.controlPoint.x + t * t * b.pos.x;
+            const py = invT * invT * a.pos.y + 2 * invT * t * e.controlPoint.y + t * t * b.pos.y;
+            const pz = invT * invT * a.pos.z + 2 * invT * t * e.controlPoint.z + t * t * b.pos.z;
             flowPositions[particleCount * 3] = px;
             flowPositions[particleCount * 3 + 1] = py;
             flowPositions[particleCount * 3 + 2] = pz;
@@ -873,10 +970,10 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
         return;
       }
 
-      // Deterministic 3D Fibonacci-sphere initialization
+      // Deterministic 3D Fibonacci-sphere initialization with generous spread
       const phi = Math.acos(1 - (2 * (idx + 0.5)) / Math.max(1, nodes.length));
       const theta = Math.PI * (1 + Math.sqrt(5)) * idx;
-      const radius = 38 + Math.sqrt(idx + 1) * 18;
+      const radius = 75 + Math.sqrt(idx + 1) * 32;
       const pos = new THREE.Vector3(
         radius * Math.sin(phi) * Math.cos(theta),
         radius * Math.sin(phi) * Math.sin(theta),
@@ -887,12 +984,15 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
       const group = new THREE.Group();
       group.position.copy(pos);
 
-      const coreMat = new THREE.MeshStandardMaterial({
+      const coreMat = new THREE.MeshPhysicalMaterial({
         color: accentColor,
         emissive: accentColor,
-        emissiveIntensity: 0.48,
-        roughness: 0.24,
-        metalness: 0.14,
+        emissiveIntensity: 0.42,
+        roughness: 0.18,
+        metalness: 0.1,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.15,
+        ior: 1.45,
         transparent: true,
         opacity: 1,
       });
@@ -924,8 +1024,12 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
       ringMesh.visible = false;
       group.add(ringMesh);
 
-      const labelSprite = createNodeLabelSprite(node.label, styling.accent);
-      labelSprite.position.set(0, -(baseRadius + 6.5), 0);
+      const { sprite: labelSprite, baseScale: labelBaseScale } = createNodeLabelSprite(
+        node.label,
+        styling.accent,
+        stateRef.current.theme
+      );
+      labelSprite.position.set(0, -(baseRadius + 6.8), 0);
       group.add(labelSprite);
 
       scene.add(group);
@@ -943,9 +1047,10 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
         glowSprite,
         ringMesh,
         labelSprite,
+        labelBaseScale,
         currentOpacity: 1,
         currentScale: 1,
-        currentEmissive: 0.48,
+        currentEmissive: 0.42,
         currentGlow: 0.52,
       };
       nodeMap.set(node.id, simNode);
@@ -954,28 +1059,43 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
 
     sim.simNodes = nextSimNodes;
 
-    // Create 3D edge lines & optional floating relationship labels
+    // Create curved 3D edge arcs (curvature 0.18) & optional floating relationship labels
     const nextSimEdges: SimEdge[] = [];
     edges.forEach((edge, idx) => {
       const a = nodeMap.get(edge.source);
       const b = nodeMap.get(edge.target);
       if (!a || !b) return;
 
+      // Deterministic perpendicular normal so multiple edges fan out gracefully
+      const chord = new THREE.Vector3().subVectors(b.pos, a.pos);
+      const refAxis =
+        Math.abs(chord.y) > Math.abs(chord.x)
+          ? new THREE.Vector3(1, 0, 0)
+          : new THREE.Vector3(0, 1, 0);
+      const curveNormal = new THREE.Vector3().crossVectors(chord, refAxis).normalize();
+      if (curveNormal.lengthSq() < 0.01) curveNormal.set(0, 1, 0);
+      const sign = idx % 2 === 0 ? 1 : -1;
+      const curvature = 0.18 * sign;
+      const controlPoint = new THREE.Vector3()
+        .addVectors(a.pos, b.pos)
+        .multiplyScalar(0.5)
+        .addScaledVector(curveNormal, chord.length() * curvature);
+
       const geo = new THREE.BufferGeometry();
-      const positions = new Float32Array([
-        a.pos.x,
-        a.pos.y,
-        a.pos.z,
-        b.pos.x,
-        b.pos.y,
-        b.pos.z,
-      ]);
+      const positions = new Float32Array((CURVE_SEGMENTS + 1) * 3);
+      for (let s = 0; s <= CURVE_SEGMENTS; s++) {
+        const t = s / CURVE_SEGMENTS;
+        const invT = 1 - t;
+        positions[s * 3] = invT * invT * a.pos.x + 2 * invT * t * controlPoint.x + t * t * b.pos.x;
+        positions[s * 3 + 1] = invT * invT * a.pos.y + 2 * invT * t * controlPoint.y + t * t * b.pos.y;
+        positions[s * 3 + 2] = invT * invT * a.pos.z + 2 * invT * t * controlPoint.z + t * t * b.pos.z;
+      }
       geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
 
       const mat = new THREE.LineBasicMaterial({
         color: BASE_EDGE_COLOR.clone(),
         transparent: true,
-        opacity: 0.24,
+        opacity: 0.18,
         depthWrite: false,
       });
       const line = new THREE.Line(geo, mat);
@@ -994,9 +1114,12 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
         targetId: edge.target,
         weight: edge.weight || 1,
         label: edge.label || "",
+        curvature,
+        curveNormal,
+        controlPoint,
         line,
         labelSprite,
-        currentOpacity: 0.24,
+        currentOpacity: 0.18,
         currentHighlight: 0,
         color: BASE_EDGE_COLOR.clone(),
       });
@@ -1059,6 +1182,32 @@ export const EntityGraph3DCanvas: React.FC<EntityGraph3DCanvasProps> = ({
     sim.flyTo.progress = 0;
     sim.flyTo.active = true;
   }, [zoomAction]);
+
+  // Sync WebGL scene background, fog, and node label pills when theme toggles
+  useEffect(() => {
+    const sim = simRef.current;
+    if (!sim) return;
+    const isLight = theme === "light";
+    sim.scene.background = new THREE.Color(isLight ? "#F8FAFC" : "#09090B");
+    sim.scene.fog = new THREE.FogExp2(isLight ? 0xf8fafc : 0x09090b, isLight ? 0.00105 : 0.00145);
+
+    for (const n of sim.simNodes) {
+      const oldPos = n.labelSprite.position.clone();
+      n.group.remove(n.labelSprite);
+      n.labelSprite.material.map?.dispose();
+      n.labelSprite.material.dispose();
+
+      const { sprite: nextSprite, baseScale } = createNodeLabelSprite(
+        n.data.label,
+        n.accentHex,
+        theme
+      );
+      nextSprite.position.copy(oldPos);
+      n.group.add(nextSprite);
+      n.labelSprite = nextSprite;
+      n.labelBaseScale = baseScale;
+    }
+  }, [theme]);
 
   return <div ref={containerRef} className="w-full h-full relative select-none touch-none" />;
 };

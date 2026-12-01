@@ -6,6 +6,7 @@ Chain-of-Thought reasoning, two-pass contradiction audits, QA history, and evalu
 
 import sqlite3
 import json
+import re
 from pathlib import Path
 from datetime import datetime
 from typing import List, Dict, Any, Optional, Tuple
@@ -57,6 +58,28 @@ def init_db(db_path: Path = DB_PATH):
         FOREIGN KEY (case_id) REFERENCES cases(case_id)
     );
     """)
+
+    # SQLite FTS5 Full-Text Search virtual table for high-precision hybrid keyword retrieval
+    cur.execute("""
+    CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
+        chunk_id UNINDEXED,
+        case_id UNINDEXED,
+        doc_id UNINDEXED,
+        page UNINDEXED,
+        text,
+        tokenize = 'unicode61'
+    );
+    """)
+
+    # Auto-sync existing chunks into chunks_fts if not already indexed
+    try:
+        cur.execute("""
+        INSERT INTO chunks_fts (chunk_id, case_id, doc_id, page, text)
+        SELECT chunk_id, case_id, doc_id, page, text FROM chunks
+        WHERE chunk_id NOT IN (SELECT chunk_id FROM chunks_fts);
+        """)
+    except Exception:
+        pass
 
     cur.execute("""
     CREATE TABLE IF NOT EXISTS entities (
@@ -170,8 +193,69 @@ def save_documents_and_chunks(case_id: str, chunks: List[Chunk], db_path: Path =
         ON CONFLICT(chunk_id) DO UPDATE SET text=excluded.text;
         """, (case_id, c.chunk_id, c.doc_id, c.page, c.text))
 
+        # Synchronize SQLite FTS5 table
+        try:
+            cur.execute("DELETE FROM chunks_fts WHERE chunk_id = ?", (c.chunk_id,))
+            cur.execute("""
+            INSERT INTO chunks_fts (chunk_id, case_id, doc_id, page, text)
+            VALUES (?, ?, ?, ?, ?)
+            """, (c.chunk_id, case_id, c.doc_id, c.page, c.text))
+        except Exception:
+            pass
+
     conn.commit()
     conn.close()
+
+
+def search_chunks_fts(
+    case_id: str,
+    query: str,
+    limit: int = 25,
+    db_path: Path = DB_PATH
+) -> List[Tuple[str, float]]:
+    """
+    Performs full-text keyword search using SQLite FTS5 for exact character names,
+    dates, locations, and rare terms across the case's document chunks.
+    Returns list of (chunk_id, score) where higher positive score = stronger keyword match.
+    """
+    if not query or not query.strip():
+        return []
+
+    conn = get_db_connection(db_path)
+    cur = conn.cursor()
+
+    # Extract alphanumeric words and quoted tokens, preserving Unicode character names
+    tokens = re.findall(r'[\w]+', query, re.UNICODE)
+    if not tokens:
+        conn.close()
+        return []
+
+    # Build FTS5 match expression: e.g. "Rudeus"* OR "Greyrat"* OR "Eris"*
+    # Using prefix matching (*) allows matching word inflections/stems
+    escaped_tokens = [tok.replace('"', '""') for tok in tokens if len(tok) >= 2]
+    if not escaped_tokens:
+        escaped_tokens = [tok.replace('"', '""') for tok in tokens]
+
+    match_expr = " OR ".join(f'"{t}"*' for t in escaped_tokens)
+
+    try:
+        cur.execute("""
+        SELECT chunk_id, bm25(chunks_fts) as rank
+        FROM chunks_fts
+        WHERE case_id = ? AND chunks_fts MATCH ?
+        ORDER BY rank ASC
+        LIMIT ?
+        """, (case_id, match_expr, limit))
+        rows = cur.fetchall()
+        # In SQLite FTS5, bm25 ranks are negative (e.g. -12.4), where lower is better.
+        # We invert so higher positive float means more relevant.
+        results = [(str(r["chunk_id"]), abs(float(r["rank"]))) for r in rows]
+    except Exception:
+        results = []
+    finally:
+        conn.close()
+
+    return results
 
 
 def save_entities(case_id: str, entities: List[Entity], db_path: Path = DB_PATH):
@@ -448,6 +532,16 @@ def get_qa_history(case_id: str, db_path: Path = DB_PATH) -> List[Dict[str, Any]
         })
     conn.close()
     return history
+
+
+def get_case_documents(case_id: str, db_path: Path = DB_PATH) -> List[Dict[str, Any]]:
+    """Retrieves metadata of all documents registered under a case."""
+    conn = get_db_connection(db_path)
+    cur = conn.cursor()
+    cur.execute("SELECT doc_id, filename, title, page_count FROM documents WHERE case_id = ?", (case_id,))
+    rows = [dict(r) for r in cur.fetchall()]
+    conn.close()
+    return rows
 
 
 def get_case_chunks(case_id: str, db_path: Path = DB_PATH) -> List[Chunk]:

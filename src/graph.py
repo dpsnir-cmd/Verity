@@ -40,6 +40,20 @@ def _entity_search_pattern(ent: Entity) -> re.Pattern:
     return re.compile(rf"\b{val_esc}\b")
 
 
+def find_entity_chunks(ent: Entity, chunks: List[Chunk]) -> List[Chunk]:
+    """Returns all chunks where the given entity appears or is cited."""
+    pat = _entity_search_pattern(ent)
+    cited_pages = {(c.doc_id, int(c.page)) for c in ent.citations}
+    matched: List[Chunk] = []
+    seen_ids = set()
+    for ch in chunks:
+        if pat.search(ch.text.lower()) or (ch.doc_id, int(ch.page)) in cited_pages:
+            if ch.chunk_id not in seen_ids:
+                matched.append(ch)
+                seen_ids.add(ch.chunk_id)
+    return matched
+
+
 def build_knowledge_graph(
     entities: List[Entity],
     events: List[Event],

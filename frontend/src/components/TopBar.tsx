@@ -4,9 +4,10 @@
  * Displays current view title, subtle prompt selector pill, and connection status.
  */
 
-import React from "react";
+import React, { useState } from "react";
 import { NavView } from "./Sidebar";
-import { Play, Loader2, FileDown, WifiOff } from "lucide-react";
+import { Play, Loader2, FileDown, WifiOff, Cpu, Cloud, Sparkles, ChevronDown, Sun, Moon } from "lucide-react";
+import { LLMStatus } from "../services/api";
 
 interface TopBarProps {
   activeView: NavView;
@@ -18,6 +19,10 @@ interface TopBarProps {
   onRunPipeline: () => void;
   onOpenDossier: () => void;
   activeHost?: string;
+  llmStatus?: LLMStatus | null;
+  onToggleProvider?: (provider: "gemini" | "ollama") => void;
+  theme: "dark" | "light";
+  onToggleTheme: () => void;
 }
 
 const VIEW_TITLES: Record<NavView, { title: string; subtitle: string }> = {
@@ -53,13 +58,20 @@ export const TopBar: React.FC<TopBarProps> = ({
   onRunPipeline,
   onOpenDossier,
   activeHost = "http://127.0.0.1:8000",
+  llmStatus,
+  onToggleProvider,
+  theme,
+  onToggleTheme,
 }) => {
+  const [providerMenuOpen, setProviderMenuOpen] = useState(false);
   const current = VIEW_TITLES[activeView] || {
     title: "Forensic Case Room",
     subtitle: "Intelligence investigation",
   };
 
   const hostDisplay = activeHost.replace(/^https?:\/\//, "");
+  const activeProvider = (llmStatus?.provider || "gemini").toLowerCase();
+  const isOllama = activeProvider === "ollama";
 
   return (
     <header className="h-[52px] shrink-0 bg-[#09090B] border-b border-white/[0.06] px-6 flex items-center justify-between z-10">
@@ -73,7 +85,106 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
+        {/* LLM Provider Status Badge & Toggle */}
+        <div className="relative">
+          <button
+            onClick={() => setProviderMenuOpen(!providerMenuOpen)}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono border transition cursor-pointer ${
+              isOllama
+                ? "bg-amber-500/10 border-amber-500/25 text-amber-300 hover:bg-amber-500/20"
+                : "bg-sky-500/10 border-sky-500/25 text-sky-300 hover:bg-sky-500/20"
+            }`}
+            title={`Active LLM Engine: ${activeProvider.toUpperCase()} (${llmStatus?.model || "default"}). Click to toggle provider.`}
+          >
+            {isOllama ? (
+              <Cpu className="w-3.5 h-3.5 text-amber-400" />
+            ) : (
+              <Cloud className="w-3.5 h-3.5 text-sky-400" />
+            )}
+            <span className="font-medium uppercase">
+              {isOllama ? "Ollama (Local)" : "Gemini (Cloud)"}
+            </span>
+            <ChevronDown className="w-2.5 h-2.5 opacity-60 ml-0.5" />
+          </button>
+
+          {/* Provider Dropdown Menu */}
+          {providerMenuOpen && (
+            <div className="absolute right-0 mt-1.5 w-60 bg-[#141417] border border-white/[0.1] rounded-lg shadow-2xl p-1.5 z-50 text-xs font-sans animate-in fade-in zoom-in-95 duration-100">
+              <div className="px-2 py-1 border-b border-white/[0.06] mb-1">
+                <span className="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">
+                  Select Unified LLM Engine
+                </span>
+              </div>
+
+              {/* Gemini Option */}
+              <button
+                onClick={() => {
+                  onToggleProvider?.("gemini");
+                  setProviderMenuOpen(false);
+                }}
+                className={`w-full flex items-center justify-between p-2 rounded text-left transition ${
+                  !isOllama
+                    ? "bg-sky-500/15 text-sky-200 border border-sky-500/30 font-medium"
+                    : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Cloud className="w-3.5 h-3.5 text-sky-400" />
+                  <div>
+                    <div className="font-medium text-xs">Google Gemini</div>
+                    <div className="text-[10px] text-zinc-400">Cloud API &bull; Multi-tier reasoning</div>
+                  </div>
+                </div>
+                {!isOllama && <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />}
+              </button>
+
+              {/* Ollama Option */}
+              <button
+                onClick={() => {
+                  onToggleProvider?.("ollama");
+                  setProviderMenuOpen(false);
+                }}
+                disabled={llmStatus ? !llmStatus.ollama_available : false}
+                title={
+                  llmStatus && !llmStatus.ollama_available
+                    ? "Ollama daemon is not running on port 11434. Install & run 'ollama serve' + 'ollama pull qwen2.5:7b' first."
+                    : "Switch to local Ollama zero-quota inference"
+                }
+                className={`w-full flex items-center justify-between p-2 rounded text-left transition mt-1 ${
+                  llmStatus && !llmStatus.ollama_available
+                    ? "opacity-55 cursor-not-allowed text-zinc-400"
+                    : isOllama
+                    ? "bg-amber-500/15 text-amber-200 border border-amber-500/30 font-medium"
+                    : "text-zinc-300 hover:bg-white/[0.06] hover:text-white cursor-pointer"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Cpu className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <div>
+                    <div className="font-medium text-xs flex items-center gap-1.5">
+                      <span>Ollama Local</span>
+                      {llmStatus && !llmStatus.ollama_available && (
+                        <span className="text-[9px] px-1 py-0.2 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-mono">
+                          Offline
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] text-zinc-400">
+                      {llmStatus && !llmStatus.ollama_available
+                        ? "Not running on :11434"
+                        : "Zero-quota local \u2022 20+ PDFs"}
+                    </div>
+                  </div>
+                </div>
+                {isOllama && llmStatus?.ollama_available && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* Backend Connectivity Status */}
         <div className="flex items-center">
           {isConnected ? (
@@ -133,14 +244,34 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         </div>
 
-        {/* Dossier Report Export */}
+        {/* Dark / Light Mode Toggle */}
+        <button
+          onClick={onToggleTheme}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 hover:text-white border border-white/[0.1] text-xs font-medium transition cursor-pointer shadow-xs"
+          title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+          aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+        >
+          {theme === "dark" ? (
+            <>
+              <Sun className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden md:inline">Light</span>
+            </>
+          ) : (
+            <>
+              <Moon className="w-3.5 h-3.5 text-violet-400" />
+              <span className="hidden md:inline">Dark</span>
+            </>
+          )}
+        </button>
+
+        {/* Export Case Dossier Button */}
         <button
           onClick={onOpenDossier}
-          className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white border border-white/[0.08] text-xs font-medium transition cursor-pointer"
-          title="View and export intelligence report"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 hover:text-white border border-white/[0.1] text-xs font-medium transition cursor-pointer shadow-xs"
+          title="Export complete case intelligence report in Markdown & Print-Ready PDF"
         >
-          <FileDown className="w-3.5 h-3.5 text-zinc-400" />
-          <span>Brief</span>
+          <FileDown className="w-3.5 h-3.5 text-violet-400" />
+          <span>Export Dossier</span>
         </button>
 
         {/* Run Pipeline Button */}

@@ -33,11 +33,12 @@ from src.schemas import Chunk, Entity, Event, Contradiction, Citation, Answer, A
 from src.ingest import ingest_all, ingest_document
 from src.extract import extract_from_chunks, compute_metrics, normalize_and_rank_entities
 from src.timeline import build_timeline
-from src.graph import build_knowledge_graph, COLOR_MAP
+from src.graph import build_knowledge_graph, find_entity_chunks, COLOR_MAP
 from src.contradict import detect_contradictions
 from src.qa import DocumentIndex, answer_question
 from src.evaluate import evaluate_extraction_3way, evaluate_contradictions, evaluate_qa
-from src.report import generate_forensic_dossier
+from fastapi.responses import HTMLResponse
+from src.report import generate_forensic_dossier, generate_case_dossier, generate_case_dossier_html
 from src import db
 
 @asynccontextmanager
@@ -103,7 +104,7 @@ def get_doc_index_for_case(case_id: str) -> DocumentIndex:
 
     # Rebuild index if new chunks were added or not cached
     if case_id not in _CACHED_INDEXES or len(_CACHED_INDEXES[case_id].chunks) != len(chunks):
-        _CACHED_INDEXES[case_id] = DocumentIndex(chunks)
+        _CACHED_INDEXES[case_id] = DocumentIndex(chunks, case_id=case_id)
     return _CACHED_INDEXES[case_id]
 
 
@@ -123,6 +124,11 @@ class CreateCaseRequest(BaseModel):
     case_id: str = Field(..., description="Unique alphanumeric identifier (e.g. case-2026-audit)")
     name: str = Field(..., description="Human-readable title of the case")
     description: Optional[str] = Field("", description="Brief background of the investigation")
+
+
+class LLMProviderRequest(BaseModel):
+    provider: str = Field(..., description="'gemini', 'ollama', 'openai', or 'mock'")
+    model: Optional[str] = Field(None, description="Model identifier (e.g. qwen2.5:7b, gemini-3.1-flash-lite)")
 
 
 def bootstrap_case(case_id: str):
@@ -191,6 +197,21 @@ def bootstrap_case(case_id: str):
 @app.get("/api/health")
 def health_check():
     return {"status": "ok", "version": "2.0.0", "service": "Verity API"}
+
+
+@app.get("/api/llm/status")
+def get_provider_status():
+    """Returns active LLM provider (Gemini or Ollama), model, and connection health."""
+    from src.llm import get_llm_status
+    return get_llm_status()
+
+
+@app.post("/api/llm/provider")
+def set_provider(payload: LLMProviderRequest):
+    """Dynamically toggles LLM provider (Gemini vs Ollama) with zero server restart."""
+    from src.llm import set_llm_provider, get_llm_status
+    set_llm_provider(payload.provider, payload.model)
+    return {"message": f"LLM provider switched to {payload.provider}", "status": get_llm_status()}
 
 
 @app.get("/api/cases")
@@ -561,17 +582,8 @@ def run_pipeline(case_id: str, payload: PipelineRunRequest = Body(default_factor
     }
 
 
-@app.get("/api/cases/{case_id}/entities")
-def get_entities(case_id: str):
-    entities = db.get_case_entities(case_id)
-    if not entities and case_id == "blackwood-heist":
-        bootstrap_case(case_id)
-        entities = db.get_case_entities(case_id)
-    return {"entities": entities}
-
-
-@app.get("/api/cases/{case_id}/graph")
-def get_graph(case_id: str):
+def _build_case_graph(case_id: str):
+    """Loads case entities, timeline events, and chunks from SQLite and builds the NetworkX graph."""
     entities_raw = db.get_case_entities(case_id)
     timeline_raw = db.get_case_timeline(case_id)
 
@@ -589,6 +601,88 @@ def get_graph(case_id: str):
         )
 
     G = build_knowledge_graph(entities, events, chunks=chunks)
+    return entities, events, chunks, G
+
+
+@app.get("/api/cases/{case_id}/entities")
+def get_entities(case_id: str):
+    entities = db.get_case_entities(case_id)
+    if not entities and case_id == "blackwood-heist":
+        bootstrap_case(case_id)
+        entities = db.get_case_entities(case_id)
+    return {"entities": entities}
+
+
+@app.get("/api/cases/{case_id}/entities/{entity_id}")
+def get_entity_detail(case_id: str, entity_id: str):
+    """Returns entity metadata, top connected neighbor entities with weights, and all verbatim chunks/citations."""
+    entities, _events, chunks, G = _build_case_graph(case_id)
+
+    target_entity: Optional[Entity] = None
+    lookup_low = entity_id.strip().lower()
+    for ent in entities:
+        if ent.entity_id == entity_id or ent.value == entity_id:
+            target_entity = ent
+            break
+    if target_entity is None:
+        for ent in entities:
+            if ent.entity_id.lower() == lookup_low or ent.value.lower() == lookup_low:
+                target_entity = ent
+                break
+
+    if target_entity is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Entity '{entity_id}' not found in case '{case_id}'."
+        )
+
+    node_key = target_entity.value
+    neighbors: List[Dict[str, Any]] = []
+    if G.has_node(node_key):
+        for u, v, edata in G.edges(node_key, data=True):
+            other_id = v if u == node_key else u
+            other_data = G.nodes[other_id] if G.has_node(other_id) else {}
+            other_type = other_data.get("entity_type", "other")
+            neighbors.append({
+                "id": other_id,
+                "label": other_data.get("label", other_id),
+                "type": other_type,
+                "color": COLOR_MAP.get(other_type, "#757575"),
+                "relation": edata.get("relation", edata.get("label", "linked")),
+                "edge_label": edata.get("label", "linked"),
+                "weight": int(edata.get("weight", 1) or 1),
+            })
+        neighbors.sort(key=lambda item: item["weight"], reverse=True)
+
+    matched_chunks = find_entity_chunks(target_entity, chunks)
+    citations = [c.model_dump() for c in target_entity.citations]
+
+    return {
+        "entity": {
+            "entity_id": target_entity.entity_id,
+            "id": target_entity.value,
+            "label": target_entity.value,
+            "type": target_entity.type,
+            "color": COLOR_MAP.get(target_entity.type, "#757575"),
+            "citations": citations,
+        },
+        "neighbors": neighbors[:20],
+        "chunks": [
+            {
+                "chunk_id": ch.chunk_id,
+                "doc_id": ch.doc_id,
+                "page": ch.page,
+                "text": ch.text,
+            }
+            for ch in matched_chunks
+        ],
+        "citations": citations,
+    }
+
+
+@app.get("/api/cases/{case_id}/graph")
+def get_graph(case_id: str):
+    entities, _events, _chunks, G = _build_case_graph(case_id)
 
     nodes = []
     for node_id, data in G.nodes(data=True):
@@ -679,12 +773,14 @@ def submit_qa(case_id: str, payload: QARequest):
         verified_contradictions = contr_data.get("verified_contradictions", [])
         timeline_data = db.get_case_timeline(case_id)
         timeline_events = timeline_data.get("events", [])
+        _, _, _, case_graph = _build_case_graph(case_id)
 
         ans = answer_question(
             payload.question,
             doc_index,
             contradictions=verified_contradictions,
             timeline_events=timeline_events,
+            graph=case_graph,
         )
         latency_ms = int((time.perf_counter() - t0) * 1000)
 
@@ -807,6 +903,17 @@ def get_document_page(
 
 @app.get("/api/cases/{case_id}/report")
 def get_report(case_id: str):
-    """Generates and returns the official forensic Markdown dossier."""
-    dossier = generate_forensic_dossier()
-    return {"case_id": case_id, "dossier_markdown": dossier}
+    """Generates and returns the official forensic Markdown dossier for any case."""
+    dossier = generate_case_dossier(case_id)
+    return {
+        "case_id": case_id,
+        "dossier_markdown": dossier,
+        "print_url": f"/api/cases/{case_id}/report/print"
+    }
+
+
+@app.get("/api/cases/{case_id}/report/print", response_class=HTMLResponse)
+def get_report_print_view(case_id: str):
+    """Renders a browser print-ready, clean PDF preview page with automatic printable CSS."""
+    html_content = generate_case_dossier_html(case_id)
+    return HTMLResponse(content=html_content)

@@ -9,6 +9,7 @@ import {
   TimelineResponse,
   ContradictionsResponse,
   GraphResponse,
+  EntityDetailResponse,
   DocumentPageResponse,
   Entity,
   Answer,
@@ -234,6 +235,17 @@ export async function fetchKnowledgeGraph(caseId: string = "blackwood-heist"): P
   return res.json();
 }
 
+export async function fetchEntityDetail(
+  caseId: string = "blackwood-heist",
+  entityId: string
+): Promise<EntityDetailResponse> {
+  const res = await safeFetch(
+    `${getApiBase()}/cases/${caseId}/entities/${encodeURIComponent(entityId)}`
+  );
+  await throwIfNotOk(res, "Failed to fetch entity details");
+  return res.json();
+}
+
 export async function askForensicQuestion(
   caseId: string = "blackwood-heist",
   question: string
@@ -290,9 +302,43 @@ export async function runPipeline(
   return res.json();
 }
 
+export interface LLMStatus {
+  provider: "gemini" | "ollama" | "openai" | "mock" | string;
+  model: string;
+  mock_active: boolean;
+  gemini_configured: boolean;
+  openai_configured: boolean;
+  ollama_available: boolean;
+  ollama_base_url: string;
+  ollama_model: string;
+}
+
+export async function fetchLLMStatus(): Promise<LLMStatus> {
+  const res = await safeFetch(`${getApiBase()}/llm/status`);
+  await throwIfNotOk(res, "Failed to fetch LLM provider status");
+  return res.json();
+}
+
+export async function setLLMProvider(
+  provider: string,
+  model?: string
+): Promise<{ message: string; status: LLMStatus }> {
+  const res = await safeFetch(`${getApiBase()}/llm/provider`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider, model }),
+  });
+  await throwIfNotOk(res, "Failed to update LLM provider");
+  return res.json();
+}
+
 export async function fetchDossierReport(caseId: string = "blackwood-heist"): Promise<string> {
   const res = await safeFetch(`${getApiBase()}/cases/${caseId}/report`);
   await throwIfNotOk(res, "Failed to fetch dossier report");
   const data = await res.json();
-  return data.markdown;
+  return data.dossier_markdown || data.markdown || "";
+}
+
+export function getDossierPrintUrl(caseId: string): string {
+  return `${getApiBase()}/cases/${caseId}/report/print`;
 }

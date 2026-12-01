@@ -6,8 +6,9 @@
  * lerp with directional flow particles, and Top-N / min-weight density controls.
  */
 
-import React, { useState, useMemo } from "react";
-import { GraphNode, GraphEdge } from "../types/verity";
+import React, { useState, useMemo, useEffect } from "react";
+import { GraphNode, GraphEdge, EntityDetailResponse } from "../types/verity";
+import { fetchEntityDetail } from "../services/api";
 import { CitationBadge } from "./CitationBadge";
 import { EntityGraph3DCanvas, TypeStyle } from "./EntityGraph3DCanvas";
 import {
@@ -19,11 +20,27 @@ import {
   ZoomOut,
   Maximize2,
   SlidersHorizontal,
+  Box,
+  Route,
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  Loader2,
 } from "lucide-react";
 
 interface EntityGraphViewProps {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  caseId?: string;
+  theme?: "dark" | "light";
+}
+
+interface PathStep {
+  from: string;
+  to: string;
+  edge: GraphEdge;
+  edgeIdx: number;
 }
 
 const TYPE_COLORS: Record<string, TypeStyle> = {
@@ -68,13 +85,15 @@ const TYPE_COLORS: Record<string, TypeStyle> = {
 export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
   nodes,
   edges,
+  caseId = "blackwood-heist",
+  theme = "dark",
 }) => {
   const [search, setSearch] = useState("");
   const [selectedType, setSelectedType] = useState<string>("all");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [hoveredEdgeIdx, setHoveredEdgeIdx] = useState<number | null>(null);
-  const [viewMode, setViewMode] = useState<"graph" | "cards">("graph");
+  const [viewMode, setViewMode] = useState<"3d" | "graph" | "cards">("3d");
 
   // Density controls
   const [topN, setTopN] = useState<number>(20);
@@ -83,6 +102,14 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
   // 3D Camera controls signals
   const [resetSignal, setResetSignal] = useState<number>(0);
   const [zoomAction, setZoomAction] = useState<{ seq: number; factor: number } | null>(null);
+
+  // Shortest-Path Relationship Finder state
+  const [pathEntityA, setPathEntityA] = useState<string>("");
+  const [pathEntityB, setPathEntityB] = useState<string>("");
+
+  // Click-to-Inspect Entity Drawer state
+  const [entityDetail, setEntityDetail] = useState<EntityDetailResponse | null>(null);
+  const [expandedChunks, setExpandedChunks] = useState<Record<string, boolean>>({});
 
   // Rank nodes by total relationship weight + degree so Top-N keeps key characters
   const rankedNodes = useMemo(() => {
@@ -144,6 +171,100 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
       .filter((e) => e.source === selectedNodeId || e.target === selectedNodeId)
       .sort((a, b) => (b.weight || 1) - (a.weight || 1));
   }, [edges, selectedNodeId]);
+
+  // Fetch rich entity metadata, neighbors, and verbatim chunks when a sphere is clicked
+  useEffect(() => {
+    if (!selectedNodeId) return;
+    let cancelled = false;
+    fetchEntityDetail(caseId, selectedNodeId)
+      .then((res) => {
+        if (!cancelled) setEntityDetail(res);
+      })
+      .catch(() => {
+        if (!cancelled) setEntityDetail(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [caseId, selectedNodeId]);
+
+  const activeEntityDetail =
+    selectedNodeId && entityDetail?.entity.id === selectedNodeId ? entityDetail : null;
+  const isDetailLoading = Boolean(selectedNodeId && !activeEntityDetail);
+
+  // BFS Shortest-Path Relationship Finder across visibleEdges
+  const shortestPath = useMemo(() => {
+    const empty = {
+      active: false,
+      found: false,
+      nodeIds: new Set<string>(),
+      edgeIndices: new Set<number>(),
+      steps: [] as PathStep[],
+    };
+    if (!pathEntityA || !pathEntityB) return empty;
+    if (pathEntityA === pathEntityB) {
+      return {
+        active: true,
+        found: true,
+        nodeIds: new Set<string>([pathEntityA]),
+        edgeIndices: new Set<number>(),
+        steps: [],
+      };
+    }
+
+    const adj = new Map<string, { neighbor: string; edge: GraphEdge; edgeIdx: number }[]>();
+    visibleEdges.forEach((edge, idx) => {
+      if (!adj.has(edge.source)) adj.set(edge.source, []);
+      if (!adj.has(edge.target)) adj.set(edge.target, []);
+      adj.get(edge.source)!.push({ neighbor: edge.target, edge, edgeIdx: idx });
+      adj.get(edge.target)!.push({ neighbor: edge.source, edge, edgeIdx: idx });
+    });
+
+    const queue: string[] = [pathEntityA];
+    const visited = new Set<string>([pathEntityA]);
+    const parent = new Map<string, { prev: string; edge: GraphEdge; edgeIdx: number }>();
+
+    let reached = false;
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      if (curr === pathEntityB) {
+        reached = true;
+        break;
+      }
+      for (const next of adj.get(curr) || []) {
+        if (!visited.has(next.neighbor)) {
+          visited.add(next.neighbor);
+          parent.set(next.neighbor, { prev: curr, edge: next.edge, edgeIdx: next.edgeIdx });
+          queue.push(next.neighbor);
+        }
+      }
+    }
+
+    if (!reached) {
+      return { ...empty, active: true, found: false };
+    }
+
+    const steps: PathStep[] = [];
+    const nodeIds = new Set<string>([pathEntityA]);
+    const edgeIndices = new Set<number>();
+    let cur = pathEntityB;
+    while (cur !== pathEntityA) {
+      const p = parent.get(cur);
+      if (!p) break;
+      nodeIds.add(cur);
+      edgeIndices.add(p.edgeIdx);
+      steps.push({ from: p.prev, to: cur, edge: p.edge, edgeIdx: p.edgeIdx });
+      cur = p.prev;
+    }
+    steps.reverse();
+
+    return { active: true, found: true, nodeIds, edgeIndices, steps };
+  }, [pathEntityA, pathEntityB, visibleEdges]);
+
+  const sortedPathOptions = useMemo(
+    () => [...filteredNodes].sort((a, b) => a.label.localeCompare(b.label)),
+    [filteredNodes]
+  );
 
   const handleZoom = (factor: number) => {
     setZoomAction((prev) => ({ seq: (prev?.seq || 0) + 1, factor }));
@@ -231,8 +352,19 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
           </div>
         </div>
 
-        {/* View Mode Toggle: Interactive Graph vs Grid Cards */}
+        {/* View Mode Toggle: 3D Constellation vs 2D Force vs Directory */}
         <div className="flex items-center gap-1 bg-[#111113] p-0.5 rounded-lg border border-white/[0.08] text-xs">
+          <button
+            onClick={() => setViewMode("3d")}
+            className={`px-2.5 py-1 rounded transition flex items-center gap-1 cursor-pointer ${
+              viewMode === "3d"
+                ? "bg-violet-600/25 text-violet-200 border border-violet-500/30 font-medium"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            <Box className="w-3.5 h-3.5" />
+            <span>3D Graph</span>
+          </button>
           <button
             onClick={() => setViewMode("graph")}
             className={`px-2.5 py-1 rounded transition flex items-center gap-1 cursor-pointer ${
@@ -242,7 +374,7 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
             }`}
           >
             <Share2 className="w-3.5 h-3.5" />
-            <span>Interactive Graph</span>
+            <span>2D Graph</span>
           </button>
           <button
             onClick={() => setViewMode("cards")}
@@ -253,14 +385,79 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Entity Directory</span>
+            <span>Directory</span>
           </button>
         </div>
       </div>
 
+      {/* Compact Shortest-Path "Find Connection" Bar */}
+      {viewMode !== "cards" && (
+        <div className="px-3.5 py-2 border-b border-white/[0.06] bg-[#0C0C0F] flex flex-wrap items-center gap-2.5 shrink-0 text-xs">
+          <div className="flex items-center gap-1.5 text-cyan-400 font-medium">
+            <Route className="w-3.5 h-3.5" />
+            <span>Find Connection</span>
+          </div>
+          <select
+            value={pathEntityA}
+            onChange={(e) => setPathEntityA(e.target.value)}
+            className="bg-[#111113] border border-white/[0.08] focus:border-cyan-500/50 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none max-w-[190px] cursor-pointer"
+          >
+            <option value="">Entity A...</option>
+            {sortedPathOptions.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.label} ({n.type})
+              </option>
+            ))}
+          </select>
+          <ArrowRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+          <select
+            value={pathEntityB}
+            onChange={(e) => setPathEntityB(e.target.value)}
+            className="bg-[#111113] border border-white/[0.08] focus:border-cyan-500/50 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none max-w-[190px] cursor-pointer"
+          >
+            <option value="">Entity B...</option>
+            {sortedPathOptions.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.label} ({n.type})
+              </option>
+            ))}
+          </select>
+
+          {shortestPath.active && (
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-mono border ${
+                shortestPath.found
+                  ? "bg-cyan-500/10 text-cyan-300 border-cyan-500/30"
+                  : "bg-amber-500/10 text-amber-300 border-amber-500/30"
+              }`}
+            >
+              {shortestPath.found
+                ? shortestPath.steps.length === 0
+                  ? "Same entity"
+                  : `${shortestPath.steps.length} hop${shortestPath.steps.length === 1 ? "" : "s"}`
+                : "No path found"}
+            </span>
+          )}
+
+          {(pathEntityA || pathEntityB) && (
+            <button
+              onClick={() => {
+                setPathEntityA("");
+                setPathEntityB("");
+              }}
+              className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+              title="Clear pathfinder"
+            >
+              <X className="w-3 h-3" />
+              <span>Clear</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Main Graph Canvas Area */}
       <div className="flex-1 relative overflow-hidden flex">
-        {viewMode === "graph" ? (
+        {viewMode === "3d" ? (
           <div className="flex-1 h-full relative overflow-hidden bg-[#09090B]">
             <EntityGraph3DCanvas
               nodes={filteredNodes}
@@ -270,12 +467,75 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
               hoveredEdgeIdx={hoveredEdgeIdx}
               focusNodeId={focusNodeId}
               neighborSet={neighborSet}
+              pathNodeIds={shortestPath.found ? shortestPath.nodeIds : undefined}
+              pathEdgeIndices={shortestPath.found ? shortestPath.edgeIndices : undefined}
               onSelectNode={setSelectedNodeId}
               onHoverNode={setHoveredNodeId}
               onHoverEdge={setHoveredEdgeIdx}
               typeColors={TYPE_COLORS}
               resetSignal={resetSignal}
               zoomAction={zoomAction}
+              theme={theme}
+            />
+
+            {/* Bottom-Left 3D Stats & Hint */}
+            <div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-lg bg-[#111113]/80 backdrop-blur-md border border-white/[0.08] text-[11px] font-mono text-zinc-400 flex items-center gap-3 pointer-events-none">
+              <span>
+                {filteredNodes.length}/{nodes.length} nodes · {visibleEdges.length}/{edges.length} edges
+              </span>
+              <span className="text-zinc-600">•</span>
+              <span className="text-zinc-500">Orbit to rotate · Scroll to zoom · Drag spheres · Click to fly-to</span>
+            </div>
+
+            {/* Bottom-Right 3D Zoom & Reset Controls */}
+            <div className="absolute bottom-3 right-3 flex items-center gap-1 bg-[#111113]/90 backdrop-blur-md border border-white/[0.08] rounded-lg p-1 shadow-lg">
+              <button
+                onClick={() =>
+                  setZoomAction((prev) => ({ seq: (prev?.seq || 0) + 1, factor: 0.78 }))
+                }
+                className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                title="Zoom In"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() =>
+                  setZoomAction((prev) => ({ seq: (prev?.seq || 0) + 1, factor: 1.28 }))
+                }
+                className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                title="Zoom Out"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <div className="w-px h-4 bg-white/[0.08] mx-0.5" />
+              <button
+                onClick={() => setResetSignal((s) => s + 1)}
+                className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                title="Reset Camera & Physics"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ) : viewMode === "graph" ? (
+          <div className="flex-1 h-full relative overflow-hidden bg-[#09090B]">
+            <EntityGraph3DCanvas
+              nodes={filteredNodes}
+              edges={visibleEdges}
+              selectedNodeId={selectedNodeId}
+              hoveredNodeId={hoveredNodeId}
+              hoveredEdgeIdx={hoveredEdgeIdx}
+              focusNodeId={focusNodeId}
+              neighborSet={neighborSet}
+              pathNodeIds={shortestPath.found ? shortestPath.nodeIds : undefined}
+              pathEdgeIndices={shortestPath.found ? shortestPath.edgeIndices : undefined}
+              onSelectNode={setSelectedNodeId}
+              onHoverNode={setHoveredNodeId}
+              onHoverEdge={setHoveredEdgeIdx}
+              typeColors={TYPE_COLORS}
+              resetSignal={resetSignal}
+              zoomAction={zoomAction}
+              theme={theme}
             />
 
             {/* Bottom-Left Graph Stats & Hint */}
@@ -357,104 +617,269 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
           </div>
         )}
 
-        {/* Selected Entity Inspector Slide-in Panel */}
-        {selectedNode && (
-          <div className="w-80 border-l border-white/[0.08] bg-[#111113] p-5 flex flex-col justify-between shrink-0 shadow-2xl overflow-y-auto">
-            <div className="space-y-4">
-              {/* Header */}
-              <div className="flex items-start justify-between">
-                <div>
-                  <span
-                    className="text-[10px] font-mono uppercase px-2 py-0.5 rounded border font-semibold"
-                    style={{
-                      backgroundColor:
-                        TYPE_COLORS[selectedNode.type]?.bg || TYPE_COLORS.person.bg,
-                      color:
-                        TYPE_COLORS[selectedNode.type]?.text || TYPE_COLORS.person.text,
-                      borderColor:
-                        TYPE_COLORS[selectedNode.type]?.border || TYPE_COLORS.person.border,
+        {/* Glassmorphic Entity Inspector & Shortest-Path Side Drawer */}
+        {(selectedNode || shortestPath.active) && (
+          <div className="w-96 border-l border-white/[0.1] bg-[#111113]/82 backdrop-blur-xl p-5 flex flex-col shrink-0 shadow-2xl overflow-y-auto space-y-5">
+            {/* Shortest-Path Connection Chain */}
+            {shortestPath.active && (
+              <div className="p-3.5 rounded-xl bg-[#09090B]/80 border border-cyan-500/30 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-cyan-300">
+                    <Route className="w-3.5 h-3.5" />
+                    <span>Connection Chain</span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setPathEntityA("");
+                      setPathEntityB("");
                     }}
+                    className="p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] cursor-pointer"
+                    title="Close path"
                   >
-                    {selectedNode.type}
-                  </span>
-                  <h3 className="text-base font-semibold text-zinc-100 mt-2">
-                    {selectedNode.label}
-                  </h3>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <button
-                  onClick={() => setSelectedNodeId(null)}
-                  className="p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
 
-              {/* Connected Relationships */}
-              <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
-                  Relationships ({connectedEdges.length})
-                </span>
-                {connectedEdges.length > 0 ? (
-                  <div className="space-y-2">
-                    {connectedEdges.map((edge, idx) => {
-                      const isSource = edge.source === selectedNode.id;
-                      const otherId = isSource ? edge.target : edge.source;
-                      const otherNode = nodes.find((n) => n.id === otherId);
-
-                      return (
+                {shortestPath.found ? (
+                  shortestPath.steps.length === 0 ? (
+                    <p className="text-xs text-zinc-400">
+                      Both selections point to <span className="text-zinc-200 font-medium">{pathEntityA}</span>.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {shortestPath.steps.map((step, idx) => (
                         <div
-                          key={idx}
-                          className="p-2.5 rounded-lg bg-[#09090B] border border-white/[0.06] text-xs space-y-1 cursor-pointer hover:border-violet-500/40 transition"
-                          onClick={() => setSelectedNodeId(otherId)}
+                          key={`${step.from}-${step.to}-${idx}`}
+                          className="p-2 rounded-lg bg-[#111113]/90 border border-white/[0.06] text-xs space-y-1"
                         >
-                          <div className="flex items-center justify-between text-zinc-400">
-                            <span className="font-mono text-[11px] text-violet-400">
-                              {edge.label}
-                            </span>
-                            <span className="text-[10px] text-zinc-500 font-mono">
-                              {isSource ? "outgoing →" : "← incoming"}
-                            </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <button
+                              onClick={() => setSelectedNodeId(step.from)}
+                              className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25 font-medium transition cursor-pointer"
+                            >
+                              {step.from}
+                            </button>
+                            <ArrowRight className="w-3 h-3 text-zinc-500 shrink-0" />
+                            <button
+                              onClick={() => setSelectedNodeId(step.to)}
+                              className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25 font-medium transition cursor-pointer"
+                            >
+                              {step.to}
+                            </button>
                           </div>
-                          <div className="text-zinc-200 font-medium">
-                            {otherNode ? otherNode.label : otherId}
+                          <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
+                            <span className="text-violet-300">{step.edge.label || "linked"}</span>
+                            <span>w:{step.edge.weight || 1}</span>
                           </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <p className="text-xs text-amber-300/90">
+                    No connecting path found between{" "}
+                    <span className="font-medium">{pathEntityA}</span> and{" "}
+                    <span className="font-medium">{pathEntityB}</span> under current filters.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Selected Entity Summary, Neighbor Chips & Verbatim Source Quotes */}
+            {selectedNode && (
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span
+                      className="text-[10px] font-mono uppercase px-2 py-0.5 rounded border font-semibold"
+                      style={{
+                        backgroundColor:
+                          TYPE_COLORS[selectedNode.type]?.bg || TYPE_COLORS.person.bg,
+                        color:
+                          TYPE_COLORS[selectedNode.type]?.text || TYPE_COLORS.person.text,
+                        borderColor:
+                          TYPE_COLORS[selectedNode.type]?.border || TYPE_COLORS.person.border,
+                      }}
+                    >
+                      {selectedNode.type}
+                    </span>
+                    <h3 className="text-base font-semibold text-zinc-100 mt-2">
+                      {selectedNode.label}
+                    </h3>
+                    <p className="text-[11px] font-mono text-zinc-400 mt-0.5">
+                      {activeEntityDetail
+                        ? `${activeEntityDetail.neighbors.length} connections · ${activeEntityDetail.chunks.length} source chunks`
+                        : `${connectedEdges.length} connections · ${selectedNode.citations?.length || 0} citations`}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setSelectedNodeId(null)}
+                    className="p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Clickable Neighbor Chips (fly camera to neighbor) */}
+                <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+                      Connected Neighbors
+                    </span>
+                    {isDetailLoading && <Loader2 className="w-3 h-3 text-violet-400 animate-spin" />}
+                  </div>
+
+                  {(() => {
+                    const neighborChips = activeEntityDetail
+                      ? activeEntityDetail.neighbors
+                      : connectedEdges.map((edge) => {
+                          const otherId =
+                            edge.source === selectedNode.id ? edge.target : edge.source;
+                          const otherNode = nodes.find((n) => n.id === otherId);
+                          return {
+                            id: otherId,
+                            label: otherNode ? otherNode.label : otherId,
+                            type: otherNode?.type || "person",
+                            color: otherNode?.color || "#8B5CF6",
+                            relation: edge.relation || edge.label,
+                            edge_label: edge.label,
+                            weight: edge.weight || 1,
+                          };
+                        });
+
+                    if (neighborChips.length === 0) {
+                      return (
+                        <div className="text-xs text-zinc-500 italic py-1">
+                          No connected relations mapped.
                         </div>
                       );
-                    })}
-                  </div>
-                ) : (
-                  <div className="text-xs text-zinc-500 italic py-1">
-                    No connected relations mapped.
-                  </div>
-                )}
-              </div>
+                    }
 
-              {/* Attached Citations */}
-              <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
-                  Verbatim Citations
-                </span>
-                {selectedNode.citations && selectedNode.citations.length > 0 ? (
-                  <div className="space-y-2">
-                    {selectedNode.citations.map((c, i) => (
-                      <div
-                        key={i}
-                        className="p-2.5 rounded-lg bg-[#09090B] border border-white/[0.06] space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between">
-                          <CitationBadge citation={c} />
-                        </div>
-                        <p className="text-xs text-zinc-300 italic leading-relaxed">
-                          "{c.quote}"
-                        </p>
+                    return (
+                      <div className="flex flex-wrap gap-1.5">
+                        {neighborChips.map((nb) => {
+                          const styling = TYPE_COLORS[nb.type] || TYPE_COLORS.person;
+                          return (
+                            <button
+                              key={nb.id}
+                              onClick={() => setSelectedNodeId(nb.id)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#09090B]/85 border border-white/[0.08] hover:border-violet-400/50 hover:bg-violet-500/10 text-xs text-zinc-200 transition cursor-pointer"
+                              title={`${nb.edge_label} (weight: ${nb.weight}) — Click to fly camera`}
+                            >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full shrink-0"
+                                style={{ backgroundColor: styling.accent }}
+                              />
+                              <span className="font-medium truncate max-w-[145px]">
+                                {nb.label}
+                              </span>
+                              <span className="text-[10px] font-mono text-zinc-400">
+                                {nb.weight}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-xs text-zinc-500 italic">No citations attached.</div>
-                )}
+                    );
+                  })()}
+                </div>
+
+                {/* Expandable Verbatim Source Quotes & Chunks */}
+                <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+                    Verbatim Source Quotes
+                  </span>
+
+                  {activeEntityDetail && activeEntityDetail.chunks.length > 0 ? (
+                    <div className="space-y-2">
+                      {activeEntityDetail.chunks.map((ch) => {
+                        const isExpanded = Boolean(expandedChunks[ch.chunk_id]);
+                        const preview =
+                          ch.text.length > 160 && !isExpanded
+                            ? `${ch.text.slice(0, 160)}…`
+                            : ch.text;
+
+                        return (
+                          <div
+                            key={ch.chunk_id}
+                            className="p-2.5 rounded-lg bg-[#09090B]/85 border border-white/[0.08] space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <CitationBadge
+                                citation={{
+                                  doc_id: ch.doc_id,
+                                  page: ch.page,
+                                  quote: ch.text.slice(0, 120),
+                                }}
+                              />
+                              <button
+                                onClick={() =>
+                                  setExpandedChunks((prev) => ({
+                                    ...prev,
+                                    [ch.chunk_id]: !isExpanded,
+                                  }))
+                                }
+                                className="inline-flex items-center gap-1 text-[10px] font-mono text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                              >
+                                <FileText className="w-3 h-3" />
+                                <span>{isExpanded ? "Collapse" : "Expand"}</span>
+                                {isExpanded ? (
+                                  <ChevronUp className="w-3 h-3" />
+                                ) : (
+                                  <ChevronDown className="w-3 h-3" />
+                                )}
+                              </button>
+                            </div>
+                            <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap">
+                              {preview}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : selectedNode.citations && selectedNode.citations.length > 0 ? (
+                    <div className="space-y-2">
+                      {selectedNode.citations.map((c, i) => {
+                        const citKey = `cit-${i}`;
+                        const isExpanded = Boolean(expandedChunks[citKey]);
+                        const preview =
+                          c.quote.length > 140 && !isExpanded
+                            ? `${c.quote.slice(0, 140)}…`
+                            : c.quote;
+                        return (
+                          <div
+                            key={i}
+                            className="p-2.5 rounded-lg bg-[#09090B]/85 border border-white/[0.08] space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between">
+                              <CitationBadge citation={c} />
+                              {c.quote.length > 140 && (
+                                <button
+                                  onClick={() =>
+                                    setExpandedChunks((prev) => ({
+                                      ...prev,
+                                      [citKey]: !isExpanded,
+                                    }))
+                                  }
+                                  className="text-[10px] font-mono text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                                >
+                                  {isExpanded ? "Collapse" : "Expand"}
+                                </button>
+                              )}
+                            </div>
+                            <p className="text-xs text-zinc-300 italic leading-relaxed">
+                              "{preview}"
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-xs text-zinc-500 italic">No verbatim quotes found.</div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>

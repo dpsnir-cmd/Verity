@@ -47,3 +47,135 @@ mark.hex-highlight {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   letter-spacing: -0.02em;
 }
+
+/* ============================================================================
+ * Light Mode Theme Overrides (activated via <html class="light">)
+ * ============================================================================ */
+html.light body {
+  background-color: #F8FAFC;
+  color: #0F172A;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.16);
+}
+
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.28);
+}
+
+html.light mark.quote-highlight,
+html.light mark.hex-highlight {
+  background-color: rgba(245, 158, 11, 0.24);
+  border-bottom: 2px solid #D97706;
+  color: #78350F;
+}
+
+/* Surface overrides */
+html.light [class*="bg-[#09090B]"] {
+  background-color: #F8FAFC !important;
+}
+
+html.light [class*="bg-[#0C0C0F]"] {
+  background-color: #F1F5F9 !important;
+}
+
+html.light [class*="bg-[#111113]"] {
+  background-color: #FFFFFF !important;
+}
+
+html.light [class*="bg-[#111113]/8"],
+html.light [class*="bg-[#111113]/9"] {
+  background-color: rgba(255, 255, 255, 0.88) !important;
+}
+
+html.light [class*="bg-[#141417]"],
+html.light [class*="bg-[#18181B]"] {
+  background-color: #F1F5F9 !important;
+}
+
+html.light [class*="bg-white/[0.04]"],
+html.light [class*="bg-white/[0.05]"],
+html.light [class*="bg-white/[0.06]"] {
+  background-color: rgba(15, 23, 42, 0.05) !important;
+}
+
+html.light [class*="bg-white/[0.08]"],
+html.light [class*="bg-white/[0.1]"],
+html.light [class*="bg-white/[0.12]"] {
+  background-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Border overrides */
+html.light [class*="border-white/[0.05]"],
+html.light [class*="border-white/[0.06]"],
+html.light [class*="border-white/[0.08]"],
+html.light [class*="border-white/[0.1]"],
+html.light [class*="border-white/[0.12]"],
+html.light [class*="border-white/[0.14]"] {
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+/* Typography overrides */
+html.light .text-white:not([class*="bg-violet-"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-sky-"]):not([class*="bg-cyan-"]):not([class*="bg-amber-"]) {
+  color: #0F172A !important;
+}
+
+html.light .text-zinc-100 {
+  color: #0F172A !important;
+}
+
+html.light .text-zinc-200 {
+  color: #1E293B !important;
+}
+
+html.light .text-zinc-300 {
+  color: #334155 !important;
+}
+
+html.light .text-zinc-400 {
+  color: #475569 !important;
+}
+
+html.light .text-zinc-500 {
+  color: #64748B !important;
+}
+
+html.light .text-zinc-600 {
+  color: #94A3B8 !important;
+}
+
+/* Accent text contrast in light mode */
+html.light .text-violet-300,
+html.light .text-violet-400 {
+  color: #6D28D9 !important;
+}
+
+html.light .text-violet-200 {
+  color: #5B21B6 !important;
+}
+
+html.light .text-cyan-300,
+html.light .text-cyan-400 {
+  color: #0E7490 !important;
+}
+
+html.light .text-cyan-200 {
+  color: #155E75 !important;
+}
+
+html.light .text-sky-300 {
+  color: #0369A1 !important;
+}
+
+html.light .text-amber-300 {
+  color: #B45309 !important;
+}
+
+html.light .text-emerald-300 {
+  color: #047857 !important;
+}
+
+html.light .text-rose-300 {
+  color: #BE123C !important;
+}

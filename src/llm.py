@@ -32,6 +32,9 @@ load_dotenv()
 
 from src.config import (
     DEFAULT_MODEL,
+    LLM_PROVIDER,
+    OLLAMA_BASE_URL,
+    OLLAMA_MODEL,
     LLM_TEMPERATURE,
     LLM_MAX_RETRIES,
     LLM_TIMEOUT_SECONDS,
@@ -119,6 +122,93 @@ def _call_openai_api(system: str, user: str, json_mode: bool, api_key: str) -> s
                 raise RuntimeError(f"OpenAI API call failed after {LLM_MAX_RETRIES} attempts: {err}")
             time.sleep(1.5 ** attempt)
     return ""
+
+
+def check_ollama_alive(base_url: Optional[str] = None) -> bool:
+    """Checks whether local Ollama daemon is reachable and responding."""
+    url = (base_url or os.getenv("OLLAMA_BASE_URL", OLLAMA_BASE_URL)).rstrip("/") + "/api/tags"
+    req = urllib.request.Request(url, headers={"User-Agent": "Verity-HealthCheck"})
+    try:
+        with urllib.request.urlopen(req, timeout=2) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def _call_ollama_api(system: str, user: str, json_mode: bool) -> str:
+    """
+    Calls local Ollama REST API for private, zero-quota multi-volume PDF extraction.
+    Supports chat or generate endpoints with optional JSON mode schema enforcement.
+    """
+    base_url = os.getenv("OLLAMA_BASE_URL", OLLAMA_BASE_URL).rstrip("/")
+    model_name = os.getenv("OLLAMA_MODEL", OLLAMA_MODEL)
+    chat_url = f"{base_url}/api/chat"
+
+    messages = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    messages.append({"role": "user", "content": user})
+
+    payload = {
+        "model": model_name,
+        "messages": messages,
+        "stream": False,
+        "options": {
+            "temperature": LLM_TEMPERATURE,
+        }
+    }
+    if json_mode:
+        payload["format"] = "json"
+
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(chat_url, data=data, headers={"Content-Type": "application/json"})
+
+    for attempt in range(1, LLM_MAX_RETRIES + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECONDS) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+                msg = body.get("message", {})
+                content = msg.get("content", "")
+                if content:
+                    return content
+                # Fallback to direct response key if format varies
+                if "response" in body:
+                    return body["response"]
+                raise ValueError(f"Malformed response from Ollama: {body}")
+        except urllib.error.HTTPError as http_err:
+            # If 404 on /api/chat, fallback to /api/generate
+            if http_err.code == 404:
+                return _call_ollama_generate_fallback(base_url, model_name, system, user, json_mode)
+            if attempt == LLM_MAX_RETRIES:
+                raise RuntimeError(f"Ollama API HTTP {http_err.code} error: {http_err}")
+            time.sleep(1.5 ** attempt)
+        except (urllib.error.URLError, TimeoutError, ValueError) as err:
+            if attempt == LLM_MAX_RETRIES:
+                raise RuntimeError(
+                    f"Ollama call failed ({base_url}, model '{model_name}'): {err}. "
+                    "Ensure Ollama daemon is active ('ollama serve') or switch LLM_PROVIDER=gemini."
+                )
+            time.sleep(1.5 ** attempt)
+    return ""
+
+
+def _call_ollama_generate_fallback(base_url: str, model_name: str, system: str, user: str, json_mode: bool) -> str:
+    """Fallback to /api/generate for older Ollama versions."""
+    gen_url = f"{base_url}/api/generate"
+    payload = {
+        "model": model_name,
+        "system": system,
+        "prompt": user,
+        "stream": False,
+        "options": {"temperature": LLM_TEMPERATURE}
+    }
+    if json_mode:
+        payload["format"] = "json"
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(gen_url, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECONDS) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+        return body.get("response", "")
 
 
 def _simulate_response(system: str, user: str, json_mode: bool) -> str:
@@ -469,29 +559,99 @@ def _simulate_response(system: str, user: str, json_mode: bool) -> str:
     return "Acknowledged."
 
 
-def call_llm(system: str, user: str, json_mode: bool = False) -> str:
-    """
-    Main entry point for all LLM calls across the Verity pipeline.
-    If GEMINI_API_KEY is present, calls Gemini API.
-    If OPENAI_API_KEY is present, calls OpenAI API.
-    If MOCK_LLM=1 is set, uses deterministic test simulator.
-    Otherwise raises clear RuntimeError with instructions on configuring API keys.
-    """
+def get_llm_status() -> dict:
+    """Returns current active provider, model name, and connectivity status."""
+    provider = os.getenv("LLM_PROVIDER", LLM_PROVIDER).lower()
     gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     openai_key = os.getenv("OPENAI_API_KEY")
+    mock_active = os.getenv("MOCK_LLM", "0").lower() in ("1", "true", "yes")
+    ollama_url = os.getenv("OLLAMA_BASE_URL", OLLAMA_BASE_URL)
+    ollama_model = os.getenv("OLLAMA_MODEL", OLLAMA_MODEL)
+    ollama_alive = check_ollama_alive(ollama_url)
+
+    active_model = os.getenv("VERITY_MODEL", os.getenv("GEMINI_MODEL", DEFAULT_MODEL))
+    if provider == "ollama":
+        active_model = ollama_model
+    elif provider == "openai":
+        active_model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    elif mock_active:
+        active_model = "verity-simulator (offline)"
+
+    return {
+        "provider": provider,
+        "model": active_model,
+        "mock_active": mock_active,
+        "gemini_configured": bool(gemini_key),
+        "openai_configured": bool(openai_key),
+        "ollama_available": ollama_alive,
+        "ollama_base_url": ollama_url,
+        "ollama_model": ollama_model,
+    }
+
+
+def set_llm_provider(provider: str, model: Optional[str] = None):
+    """Dynamically switches active LLM provider and model without requiring server restart."""
+    p = provider.lower().strip()
+    os.environ["LLM_PROVIDER"] = p
+    if p == "mock":
+        os.environ["MOCK_LLM"] = "1"
+    else:
+        os.environ["MOCK_LLM"] = "0"
+
+    if model:
+        if p == "ollama":
+            os.environ["OLLAMA_MODEL"] = model
+        elif p == "gemini":
+            os.environ["GEMINI_MODEL"] = model
+            os.environ["VERITY_MODEL"] = model
+        elif p == "openai":
+            os.environ["OPENAI_MODEL"] = model
+
+
+def call_llm(system: str, user: str, json_mode: bool = False) -> str:
+    """
+    Unified entry point for all LLM calls across the Verity pipeline.
+    Routes dynamically based on LLM_PROVIDER ('gemini', 'ollama', 'openai', 'mock').
+    Allows multi-volume processing locally with Ollama (zero quota limits)
+    or cloud scaling with Gemini.
+    """
+    provider = os.getenv("LLM_PROVIDER", LLM_PROVIDER).lower()
     force_mock = os.getenv("MOCK_LLM", "0").lower() in ("1", "true", "yes")
 
-    if gemini_key and not force_mock:
-        return _call_gemini_api(system, user, json_mode, gemini_key)
-    elif openai_key and not force_mock:
-        return _call_openai_api(system, user, json_mode, openai_key)
-    elif force_mock:
+    if force_mock or provider == "mock":
         return _simulate_response(system, user, json_mode)
-    else:
+
+    if provider == "ollama":
+        return _call_ollama_api(system, user, json_mode)
+
+    if provider == "gemini":
+        gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        if gemini_key:
+            return _call_gemini_api(system, user, json_mode, gemini_key)
+        # Fallback to Ollama if running
+        if check_ollama_alive():
+            return _call_ollama_api(system, user, json_mode)
         raise RuntimeError(
-            "Missing AI API Key: Neither GEMINI_API_KEY nor OPENAI_API_KEY was found in environment. "
-            "Please configure your API key in C:\\projects\\Verity\\.env (or set MOCK_LLM=1 for offline testing)."
+            "Missing GEMINI_API_KEY in .env. Please configure your key or switch LLM_PROVIDER=ollama for local inference."
         )
+
+    if provider == "openai":
+        openai_key = os.getenv("OPENAI_API_KEY")
+        if openai_key:
+            return _call_openai_api(system, user, json_mode, openai_key)
+        raise RuntimeError("Missing OPENAI_API_KEY in .env.")
+
+    # Auto-detection when provider unspecified
+    gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if gemini_key:
+        return _call_gemini_api(system, user, json_mode, gemini_key)
+    if check_ollama_alive():
+        return _call_ollama_api(system, user, json_mode)
+    openai_key = os.getenv("OPENAI_API_KEY")
+    if openai_key:
+        return _call_openai_api(system, user, json_mode, openai_key)
+
+    return _simulate_response(system, user, json_mode)
 
 
 if __name__ == "__main__":

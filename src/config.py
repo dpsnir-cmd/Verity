@@ -22,9 +22,12 @@ DB_PATH = DATA_DIR / "verity.db"
 
 # LLM Configuration
 DEFAULT_MODEL = os.getenv("VERITY_MODEL", os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"))
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini").lower()
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
 LLM_TEMPERATURE = 0.0
 LLM_MAX_RETRIES = 3
-LLM_TIMEOUT_SECONDS = 30
+LLM_TIMEOUT_SECONDS = 45
 
 # Ingestion & Chunking
 CHUNK_SIZE = 500  # characters / tokens per chunk

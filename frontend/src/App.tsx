@@ -30,6 +30,9 @@ import {
   checkBackendHealth,
   getActiveHost,
   isConnectionError,
+  fetchLLMStatus,
+  setLLMProvider,
+  LLMStatus,
 } from "./services/api";
 
 import {
@@ -115,6 +118,29 @@ export const CaseRoom: React.FC = () => {
   const [stageStatus, setStageStatus] =
     useState<Record<number, StageExecutionInfo>>(DEFAULT_STAGE_STATUS);
 
+  // Unified LLM Provider State
+  const [llmStatus, setLlmStatus] = useState<LLMStatus | null>(null);
+
+  // Dark / Light Theme State
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem("verity-theme");
+      if (saved === "light" || saved === "dark") return saved;
+    }
+    return "dark";
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("light", theme === "light");
+    root.classList.toggle("dark", theme === "dark");
+    window.localStorage.setItem("verity-theme", theme);
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
+
   // Modal states
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isDossierOpen, setIsDossierOpen] = useState(false);
@@ -122,6 +148,23 @@ export const CaseRoom: React.FC = () => {
   const [isRunningPipeline, setIsRunningPipeline] = useState(false);
   const isRunningPipelineRef = useRef(false);
   const loadRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    fetchLLMStatus()
+      .then(setLlmStatus)
+      .catch((err) => console.warn("Could not fetch initial LLM status:", err));
+  }, []);
+
+  const handleToggleProvider = async (provider: "gemini" | "ollama") => {
+    try {
+      const res = await setLLMProvider(provider);
+      setLlmStatus(res.status);
+      setGlobalNotification(`LLM engine switched to ${provider.toUpperCase()}`);
+      setTimeout(() => setGlobalNotification(null), 3500);
+    } catch (err: any) {
+      setGlobalError(`Failed to switch LLM engine to ${provider}: ${err.message || err}`);
+    }
+  };
 
   // Initial Health & Data Load
   const loadCaseData = useCallback(async (caseId: string) => {
@@ -334,6 +377,10 @@ export const CaseRoom: React.FC = () => {
           onRunPipeline={handleRunPipeline}
           onOpenDossier={handleOpenDossier}
           activeHost={getActiveHost()}
+          llmStatus={llmStatus}
+          onToggleProvider={handleToggleProvider}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
         />
 
         {/* Global Connection / Status Alert Strip */}
@@ -419,7 +466,7 @@ export const CaseRoom: React.FC = () => {
           )}
 
           {activeView === "graph" && (
-            <EntityGraphView nodes={graphNodes} edges={graphEdges} />
+            <EntityGraphView nodes={graphNodes} edges={graphEdges} caseId={activeCaseId} theme={theme} />
           )}
 
           {activeView === "evaluation" && (
@@ -455,6 +502,7 @@ export const CaseRoom: React.FC = () => {
         isOpen={isDossierOpen}
         onClose={() => setIsDossierOpen(false)}
         markdownContent={dossierMarkdown}
+        caseId={activeCaseId}
       />
     </div>
   );

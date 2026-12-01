@@ -142,6 +142,37 @@ export interface GraphResponse {
   edges: GraphEdge[];
 }
 
+export interface EntityNeighbor {
+  id: string;
+  label: string;
+  type: EntityType;
+  color: string;
+  relation: string;
+  edge_label: string;
+  weight: number;
+}
+
+export interface EntityChunk {
+  chunk_id: string;
+  doc_id: string;
+  page: number;
+  text: string;
+}
+
+export interface EntityDetailResponse {
+  entity: {
+    entity_id: string;
+    id: string;
+    label: string;
+    type: EntityType;
+    color: string;
+    citations: Citation[];
+  };
+  neighbors: EntityNeighbor[];
+  chunks: EntityChunk[];
+  citations: Citation[];
+}
+
 export interface DocumentPageResponse {
   doc_id: string;
   page: number;
