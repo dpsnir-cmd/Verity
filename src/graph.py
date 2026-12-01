@@ -10,7 +10,6 @@ import re
 import sys
 from typing import List, Dict, Any, Optional, Tuple
 import networkx as nx
-from pyvis.network import Network
 
 # Ensure project root is in sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -174,6 +173,7 @@ def build_knowledge_graph(
 
 def export_pyvis_html(G: nx.Graph, output_path: Path = GRAPH_HTML_PATH) -> Path:
     """Exports the NetworkX graph to an interactive standalone PyVis HTML widget."""
+    from pyvis.network import Network
     output_path.parent.mkdir(parents=True, exist_ok=True)
     
     net = Network(height="650px", width="100%", bgcolor="#0F172A", font_color="#F8FAFC", directed=False)
