@@ -90,15 +90,15 @@ export const AskInvestigateView: React.FC<AskInvestigateViewProps> = ({
   };
 
   return (
-    <div className="max-w-3xl mx-auto py-8 px-4 space-y-8">
+    <div className="max-w-3xl mx-auto py-4 sm:py-8 px-3 sm:px-4 space-y-6 sm:space-y-8">
       {/* Centered Perplexity/Linear-Style Query Box */}
       <div className="space-y-3">
         <form
           onSubmit={handleSubmit}
           className="relative bg-[#111113] border border-white/[0.08] focus-within:border-violet-500/50 focus-within:ring-1 focus-within:ring-violet-500/20 rounded-xl transition shadow-xl overflow-hidden"
         >
-          <div className="flex items-center px-4 py-3 gap-3">
-            <Search className="w-5 h-5 text-zinc-500 shrink-0" />
+          <div className="flex items-center px-3 sm:px-4 py-2.5 sm:py-3 gap-2 sm:gap-3">
+            <Search className="w-4 h-4 sm:w-5 sm:h-5 text-zinc-500 shrink-0" />
             <input
               type="text"
               value={query}
@@ -111,26 +111,26 @@ export const AskInvestigateView: React.FC<AskInvestigateViewProps> = ({
                   }
                 }
               }}
-              placeholder="Type any custom forensic question (e.g. 'What time did Vance leave?')..."
-              className="flex-1 bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+              placeholder="Ask any forensic question..."
+              className="flex-1 min-w-0 bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
               disabled={loading}
-              autoFocus
             />
             <button
               type="submit"
               disabled={!query.trim() || loading}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-30 disabled:hover:bg-violet-600 text-white text-xs font-semibold tracking-wide transition shrink-0 cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-30 disabled:hover:bg-violet-600 text-white text-xs font-semibold tracking-wide transition shrink-0 cursor-pointer shadow-xs"
               title="Submit query (Enter)"
             >
               {loading ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Investigating...</span>
+                  <span className="hidden sm:inline">Investigating...</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Investigate</span>
+                  <span className="hidden sm:inline">Investigate</span>
+                  <span className="sm:hidden">Ask</span>
                 </>
               )}
             </button>
@@ -148,7 +148,7 @@ export const AskInvestigateView: React.FC<AskInvestigateViewProps> = ({
               key={idx}
               onClick={() => handleAsk(prompt)}
               disabled={loading}
-              className="text-left px-2.5 py-1 rounded-md bg-white/[0.03] hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-200 border border-white/[0.06] hover:border-white/[0.12] text-xs transition truncate max-w-full cursor-pointer"
+              className="text-left px-2.5 py-1.5 rounded-md bg-white/[0.03] hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-200 border border-white/[0.06] hover:border-white/[0.12] text-xs transition whitespace-normal max-w-full cursor-pointer"
             >
               {prompt}
             </button>

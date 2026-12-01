@@ -82,7 +82,7 @@ export const PromptEvalView: React.FC<PromptEvalViewProps> = ({
   const v3 = evalMetrics?.v3 || { recall: 1.0, precision: 0.91, f1: 0.953 };
 
   return (
-    <div className="max-w-3xl mx-auto py-8 px-4 space-y-8">
+    <div className="max-w-3xl mx-auto py-4 sm:py-8 px-3 sm:px-4 space-y-6 sm:space-y-8">
       {/* Benchmark Header */}
       <div>
         <h3 className="text-base font-semibold text-zinc-100">
@@ -94,8 +94,8 @@ export const PromptEvalView: React.FC<PromptEvalViewProps> = ({
       </div>
 
       {/* Key Metric Progression Card */}
-      <div className="bg-[#111113] border border-white/[0.08] rounded-xl p-6 space-y-5 shadow-xs">
-        <div className="flex items-center justify-between">
+      <div className="bg-[#111113] border border-white/[0.08] rounded-xl p-4 sm:p-6 space-y-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-emerald-400" />
             <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
@@ -190,7 +190,7 @@ export const PromptEvalView: React.FC<PromptEvalViewProps> = ({
             return (
               <div
                 key={num}
-                className="bg-[#111113] border border-white/[0.08] hover:border-white/[0.12] rounded-xl p-4 flex items-center justify-between gap-4 transition shadow-xs"
+                className="bg-[#111113] border border-white/[0.08] hover:border-white/[0.12] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 transition shadow-xs"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">

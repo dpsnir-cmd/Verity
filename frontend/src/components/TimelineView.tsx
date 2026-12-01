@@ -41,7 +41,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   });
 
   return (
-    <div className="max-w-3xl mx-auto py-8 px-4 space-y-6">
+    <div className="max-w-3xl mx-auto py-4 sm:py-8 px-3 sm:px-4 space-y-5 sm:space-y-6">
       {/* Header & Full CoT Toggle */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
         <div>
@@ -99,7 +99,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               />
 
               {/* Event Card */}
-              <div className="bg-[#111113] border border-white/[0.08] hover:border-white/[0.12] rounded-xl p-5 space-y-3 transition shadow-xs">
+              <div className="bg-[#111113] border border-white/[0.08] hover:border-white/[0.12] rounded-xl p-4 sm:p-5 space-y-3 transition shadow-xs">
                 {/* Date & Event Meta */}
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">

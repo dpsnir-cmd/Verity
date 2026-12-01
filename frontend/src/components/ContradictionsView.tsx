@@ -54,7 +54,7 @@ export const ContradictionsView: React.FC<ContradictionsViewProps> = ({
   };
 
   return (
-    <div className="max-w-3xl mx-auto py-8 px-4 space-y-6">
+    <div className="max-w-3xl mx-auto py-4 sm:py-8 px-3 sm:px-4 space-y-5 sm:space-y-6">
       {/* Header & Filter Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
         <div>
@@ -67,13 +67,13 @@ export const ContradictionsView: React.FC<ContradictionsViewProps> = ({
         </div>
 
         {/* Type Filter Pills */}
-        <div className="flex items-center gap-1.5 bg-[#111113] p-1 rounded-lg border border-white/[0.08] text-xs">
+        <div className="flex flex-wrap items-center gap-1 bg-[#111113] p-1 rounded-lg border border-white/[0.08] text-xs">
           <Filter className="w-3.5 h-3.5 text-zinc-500 ml-1.5" />
           {["all", "alibi", "date", "amount", "other"].map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedType(cat)}
-              className={`px-2.5 py-1 rounded transition capitalize text-xs ${
+              className={`px-2 sm:px-2.5 py-1 rounded transition capitalize text-xs ${
                 selectedType === cat
                   ? "bg-white/[0.1] text-white font-medium shadow-xs"
                   : "text-zinc-400 hover:text-zinc-200"
@@ -86,16 +86,16 @@ export const ContradictionsView: React.FC<ContradictionsViewProps> = ({
       </div>
 
       {/* Main List of Verified Contradiction Cards */}
-      <div className="space-y-5">
+      <div className="space-y-4 sm:space-y-5">
         {filteredVerified.map((c) => {
           const isLogicOpen = !!expandedLogic[c.contradiction_id];
           return (
             <div
               key={c.contradiction_id}
-              className="bg-[#111113] border border-white/[0.08] hover:border-white/[0.12] rounded-xl p-6 space-y-5 transition shadow-xs"
+              className="bg-[#111113] border border-white/[0.08] hover:border-white/[0.12] rounded-xl p-4 sm:p-6 space-y-4 sm:space-y-5 transition shadow-xs"
             >
               {/* Card Header: Type Badge & ID */}
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
                     className={`text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border font-semibold ${getTypeBadgeStyle(

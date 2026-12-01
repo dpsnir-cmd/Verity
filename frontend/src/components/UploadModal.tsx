@@ -191,7 +191,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
           {/* New Case Details */}
           {isNewCase && (
-            <div className="grid grid-cols-2 gap-2 p-3 rounded-lg bg-[#09090B] border border-white/[0.06]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-lg bg-[#09090B] border border-white/[0.06]">
               <div className="space-y-1">
                 <label className="text-[11px] font-mono text-zinc-400">Case ID (slug)</label>
                 <input

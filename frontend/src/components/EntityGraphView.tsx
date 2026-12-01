@@ -277,17 +277,17 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
   return (
     <div className="flex flex-col h-full bg-[#09090B]">
       {/* Top Filter, Density & Search Bar */}
-      <div className="p-3.5 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-3 bg-[#09090B] shrink-0">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="p-2.5 sm:p-3.5 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-[#09090B] shrink-0">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {/* Search Input */}
-          <div className="relative">
+          <div className="relative flex-1 min-w-[160px] sm:flex-none">
             <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search & focus entity..."
-              className="pl-8 pr-7 py-1 bg-[#111113] border border-white/[0.08] focus:border-violet-500/50 rounded-lg text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none w-44"
+              className="pl-8 pr-7 py-1 bg-[#111113] border border-white/[0.08] focus:border-violet-500/50 rounded-lg text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none w-full sm:w-44"
             />
             {search && (
               <button
@@ -301,7 +301,7 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
           </div>
 
           {/* Type Filter Pills */}
-          <div className="flex items-center gap-1 bg-[#111113] p-0.5 rounded-lg border border-white/[0.08] text-xs">
+          <div className="flex flex-wrap items-center gap-1 bg-[#111113] p-0.5 rounded-lg border border-white/[0.08] text-xs">
             {["all", "person", "place", "org", "phone"].map((type) => (
               <button
                 key={type}
@@ -392,7 +392,7 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
 
       {/* Compact Shortest-Path "Find Connection" Bar */}
       {viewMode !== "cards" && (
-        <div className="px-3.5 py-2 border-b border-white/[0.06] bg-[#0C0C0F] flex flex-wrap items-center gap-2.5 shrink-0 text-xs">
+        <div className="px-2.5 sm:px-3.5 py-2 border-b border-white/[0.06] bg-[#0C0C0F] flex flex-wrap items-center gap-2 shrink-0 text-xs">
           <div className="flex items-center gap-1.5 text-cyan-400 font-medium">
             <Route className="w-3.5 h-3.5" />
             <span>Find Connection</span>
@@ -400,7 +400,7 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
           <select
             value={pathEntityA}
             onChange={(e) => setPathEntityA(e.target.value)}
-            className="bg-[#111113] border border-white/[0.08] focus:border-cyan-500/50 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none max-w-[190px] cursor-pointer"
+            className="bg-[#111113] border border-white/[0.08] focus:border-cyan-500/50 rounded-lg px-2 py-1 text-xs text-zinc-200 focus:outline-none flex-1 min-w-[120px] sm:flex-none sm:max-w-[190px] cursor-pointer"
           >
             <option value="">Entity A...</option>
             {sortedPathOptions.map((n) => (
@@ -413,7 +413,7 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
           <select
             value={pathEntityB}
             onChange={(e) => setPathEntityB(e.target.value)}
-            className="bg-[#111113] border border-white/[0.08] focus:border-cyan-500/50 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none max-w-[190px] cursor-pointer"
+            className="bg-[#111113] border border-white/[0.08] focus:border-cyan-500/50 rounded-lg px-2 py-1 text-xs text-zinc-200 focus:outline-none flex-1 min-w-[120px] sm:flex-none sm:max-w-[190px] cursor-pointer"
           >
             <option value="">Entity B...</option>
             {sortedPathOptions.map((n) => (
@@ -479,12 +479,12 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
             />
 
             {/* Bottom-Left 3D Stats & Hint */}
-            <div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-lg bg-[#111113]/80 backdrop-blur-md border border-white/[0.08] text-[11px] font-mono text-zinc-400 flex items-center gap-3 pointer-events-none">
-              <span>
+            <div className="absolute bottom-3 left-3 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#111113]/80 backdrop-blur-md border border-white/[0.08] text-[10px] sm:text-[11px] font-mono text-zinc-400 flex items-center gap-2 sm:gap-3 pointer-events-none max-w-[calc(100vw-130px)]">
+              <span className="truncate">
                 {filteredNodes.length}/{nodes.length} nodes · {visibleEdges.length}/{edges.length} edges
               </span>
-              <span className="text-zinc-600">•</span>
-              <span className="text-zinc-500">Orbit to rotate · Scroll to zoom · Drag spheres · Click to fly-to</span>
+              <span className="hidden md:inline text-zinc-600">•</span>
+              <span className="hidden md:inline text-zinc-500">Orbit to rotate · Scroll to zoom · Drag spheres · Click to fly-to</span>
             </div>
 
             {/* Bottom-Right 3D Zoom & Reset Controls */}
@@ -539,12 +539,12 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
             />
 
             {/* Bottom-Left Graph Stats & Hint */}
-            <div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-lg bg-[#111113]/90 backdrop-blur-md border border-white/[0.08] text-[11px] font-mono text-zinc-400 flex items-center gap-3 pointer-events-none">
-              <span>
+            <div className="absolute bottom-3 left-3 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#111113]/90 backdrop-blur-md border border-white/[0.08] text-[10px] sm:text-[11px] font-mono text-zinc-400 flex items-center gap-2 sm:gap-3 pointer-events-none max-w-[calc(100vw-130px)]">
+              <span className="truncate">
                 {filteredNodes.length}/{nodes.length} nodes · {visibleEdges.length}/{edges.length} edges
               </span>
-              <span className="text-zinc-600">•</span>
-              <span className="text-zinc-500">
+              <span className="hidden md:inline text-zinc-600">•</span>
+              <span className="hidden md:inline text-zinc-500">
                 Drag to orbit · Scroll to zoom · Drag spheres · Click to fly-to &amp; focus
               </span>
             </div>
@@ -617,9 +617,9 @@ export const EntityGraphView: React.FC<EntityGraphViewProps> = ({
           </div>
         )}
 
-        {/* Glassmorphic Entity Inspector & Shortest-Path Side Drawer */}
+        {/* Glassmorphic Entity Inspector & Shortest-Path Side Drawer (Bottom Sheet on mobile, Side Drawer on lg+) */}
         {(selectedNode || shortestPath.active) && (
-          <div className="w-96 border-l border-white/[0.1] bg-[#111113]/82 backdrop-blur-xl p-5 flex flex-col shrink-0 shadow-2xl overflow-y-auto space-y-5">
+          <div className="fixed inset-x-0 bottom-0 max-h-[65vh] z-30 rounded-t-2xl border-t lg:static lg:max-h-none lg:w-96 lg:rounded-none lg:border-t-0 lg:border-l border-white/[0.1] bg-[#111113]/95 lg:bg-[#111113]/82 backdrop-blur-xl p-4 sm:p-5 flex flex-col shrink-0 shadow-2xl overflow-y-auto space-y-5">
             {/* Shortest-Path Connection Chain */}
             {shortestPath.active && (
               <div className="p-3.5 rounded-xl bg-[#09090B]/80 border border-cyan-500/30 space-y-3">

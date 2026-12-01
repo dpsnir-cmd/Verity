@@ -141,7 +141,8 @@ export const CaseRoom: React.FC = () => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   };
 
-  // Modal states
+  // Modal & Mobile Navigation states
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isDossierOpen, setIsDossierOpen] = useState(false);
   const [dossierMarkdown, setDossierMarkdown] = useState("");
@@ -348,8 +349,8 @@ export const CaseRoom: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen w-screen bg-[#09090B] text-zinc-100 overflow-hidden font-sans select-none">
-      {/* 1. Slim Left Sidebar (240px) */}
+    <div className="flex h-dvh w-full bg-[#09090B] text-zinc-100 overflow-hidden font-sans select-none">
+      {/* 1. Slim Left Sidebar (Drawer on mobile, 240px static on lg+) */}
       <Sidebar
         activeView={activeView}
         setActiveView={setActiveView}
@@ -362,10 +363,12 @@ export const CaseRoom: React.FC = () => {
         verifiedContradictionsCount={verifiedContradictions.length}
         eventsCount={events.length}
         entitiesCount={entities.length || graphNodes.length}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
       />
 
       {/* 2. Main Canvas Area */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden select-text">
+      <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden select-text">
         {/* Top Minimal Bar (52px) */}
         <TopBar
           activeView={activeView}
@@ -381,11 +384,12 @@ export const CaseRoom: React.FC = () => {
           onToggleProvider={handleToggleProvider}
           theme={theme}
           onToggleTheme={handleToggleTheme}
+          onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
         />
 
         {/* Global Connection / Status Alert Strip */}
         {!isConnected && (
-          <div className="bg-rose-500/10 border-b border-rose-500/20 px-6 py-2 flex items-center justify-between text-xs text-rose-300">
+          <div className="bg-rose-500/10 border-b border-rose-500/20 px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-300">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
               <span>
@@ -407,7 +411,7 @@ export const CaseRoom: React.FC = () => {
 
         {/* Global Notification Banner */}
         {globalNotification && (
-          <div className="bg-emerald-500/10 border-b border-emerald-500/20 px-6 py-2 flex items-center justify-between text-xs text-emerald-300">
+          <div className="bg-emerald-500/10 border-b border-emerald-500/20 px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs text-emerald-300">
             <div className="flex items-center gap-2">
               <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>{globalNotification}</span>
@@ -423,7 +427,7 @@ export const CaseRoom: React.FC = () => {
 
         {/* Global Error Banner */}
         {globalError && (
-          <div className="bg-rose-500/10 border-b border-rose-500/20 px-6 py-2 flex items-center justify-between text-xs text-rose-300">
+          <div className="bg-rose-500/10 border-b border-rose-500/20 px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs text-rose-300">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
               <span>{globalError}</span>

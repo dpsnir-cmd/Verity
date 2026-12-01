@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Shield,
   ChevronDown,
+  X,
 } from "lucide-react";
 import { CaseItem, CaseSummary } from "../types/verity";
 import { useEvidenceFocus } from "../context/EvidenceFocusContext";
@@ -39,6 +40,8 @@ interface SidebarProps {
   verifiedContradictionsCount: number;
   eventsCount: number;
   entitiesCount: number;
+  isMobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -53,6 +56,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   verifiedContradictionsCount,
   eventsCount,
   entitiesCount,
+  isMobileOpen = false,
+  onCloseMobile,
 }) => {
   const { openDrawer } = useEvidenceFocus();
 
@@ -92,19 +97,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const docs = summary?.documents || [];
 
   return (
-    <aside className="w-[240px] shrink-0 bg-[#09090B] border-r border-white/[0.06] flex flex-col h-screen select-none z-20">
-      {/* Brand Header */}
-      <div className="p-4 border-b border-white/[0.06] flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-md bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
-            <Shield className="w-3.5 h-3.5" />
+    <>
+      {/* Mobile Backdrop */}
+      {isMobileOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-30 lg:hidden"
+          onClick={onCloseMobile}
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-[260px] lg:w-[240px] lg:static h-dvh shrink-0 bg-[#09090B] border-r border-white/[0.06] flex flex-col select-none transition-transform duration-200 ease-out ${
+          isMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        }`}
+      >
+        {/* Brand Header */}
+        <div className="p-4 border-b border-white/[0.06] flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-6 h-6 rounded-md bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
+              <Shield className="w-3.5 h-3.5" />
+            </div>
+            <div>
+              <h1 className="text-sm font-semibold text-zinc-100 tracking-tight">Verity</h1>
+              <p className="text-[10px] text-zinc-500 font-mono tracking-tight">Forensic Intelligence</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-sm font-semibold text-zinc-100 tracking-tight">Verity</h1>
-            <p className="text-[10px] text-zinc-500 font-mono tracking-tight">Forensic Intelligence</p>
-          </div>
+          {onCloseMobile && (
+            <button
+              onClick={onCloseMobile}
+              className="lg:hidden p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition"
+              aria-label="Close navigation"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
-      </div>
 
       {/* Case Switcher & Upload */}
       <div className="p-3 border-b border-white/[0.06] space-y-2">
@@ -128,7 +155,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <button
-          onClick={onOpenUpload}
+          onClick={() => {
+            onOpenUpload();
+            onCloseMobile?.();
+          }}
           className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white border border-white/[0.08] hover:border-white/[0.15] rounded text-xs font-medium transition"
         >
           <Plus className="w-3.5 h-3.5 text-violet-400" />
@@ -148,7 +178,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           return (
             <button
               key={item.id}
-              onClick={() => setActiveView(item.id)}
+              onClick={() => {
+                setActiveView(item.id);
+                onCloseMobile?.();
+              }}
               className={`w-full flex items-center justify-between px-2.5 py-2 rounded text-xs transition-colors text-left ${
                 isActive
                   ? "bg-white/[0.08] text-white font-medium border border-white/[0.08]"
@@ -193,7 +226,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             docs.map((doc) => (
               <button
                 key={doc.doc_id}
-                onClick={() => openDrawer(doc.doc_id, 1, null)}
+                onClick={() => {
+                  openDrawer(doc.doc_id, 1, null);
+                  onCloseMobile?.();
+                }}
                 className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/[0.04] text-zinc-400 hover:text-zinc-200 text-left transition group"
                 title={`Open ${doc.filename}`}
               >
@@ -215,7 +251,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <div className="pt-2 mt-1 border-t border-white/[0.04]">
           <button
-            onClick={onLoadSample}
+            onClick={() => {
+              onLoadSample();
+              onCloseMobile?.();
+            }}
             className="w-full flex items-center justify-center gap-1.5 py-1 text-[11px] text-zinc-500 hover:text-zinc-300 hover:bg-white/[0.03] rounded transition"
             title="Reset to Blackwood Heist baseline dataset"
           >
@@ -223,7 +262,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>Reset Sample Data</span>
           </button>
         </div>
-      </div>
-    </aside>
+        </div>
+      </aside>
+    </>
   );
 };

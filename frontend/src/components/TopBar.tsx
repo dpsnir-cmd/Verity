@@ -6,7 +6,7 @@
 
 import React, { useState } from "react";
 import { NavView } from "./Sidebar";
-import { Play, Loader2, FileDown, WifiOff, Cpu, Cloud, Sparkles, ChevronDown, Sun, Moon } from "lucide-react";
+import { Play, Loader2, FileDown, WifiOff, Cpu, Cloud, Sparkles, ChevronDown, Sun, Moon, Menu } from "lucide-react";
 import { LLMStatus } from "../services/api";
 
 interface TopBarProps {
@@ -23,6 +23,7 @@ interface TopBarProps {
   onToggleProvider?: (provider: "gemini" | "ollama") => void;
   theme: "dark" | "light";
   onToggleTheme: () => void;
+  onOpenMobileMenu?: () => void;
 }
 
 const VIEW_TITLES: Record<NavView, { title: string; subtitle: string }> = {
@@ -62,6 +63,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleProvider,
   theme,
   onToggleTheme,
+  onOpenMobileMenu,
 }) => {
   const [providerMenuOpen, setProviderMenuOpen] = useState(false);
   const current = VIEW_TITLES[activeView] || {
@@ -74,23 +76,35 @@ export const TopBar: React.FC<TopBarProps> = ({
   const isOllama = activeProvider === "ollama";
 
   return (
-    <header className="h-[52px] shrink-0 bg-[#09090B] border-b border-white/[0.06] px-6 flex items-center justify-between z-10">
-      {/* View Title & Subtitle */}
-      <div className="flex items-center gap-3">
-        <h2 className="text-sm font-semibold text-zinc-100">{current.title}</h2>
-        <span className="hidden sm:inline-block text-zinc-600 font-mono text-xs">/</span>
-        <span className="hidden sm:inline-block text-xs text-zinc-400">
+    <header className="h-[52px] shrink-0 bg-[#09090B] border-b border-white/[0.06] px-3 sm:px-6 flex items-center justify-between gap-2 z-10">
+      {/* Hamburger + View Title & Subtitle */}
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        {onOpenMobileMenu && (
+          <button
+            onClick={onOpenMobileMenu}
+            className="lg:hidden p-1.5 -ml-1 rounded-md text-zinc-300 hover:text-white hover:bg-white/[0.08] border border-white/[0.08] transition shrink-0"
+            aria-label="Open menu"
+            title="Open navigation menu"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+        )}
+        <h2 className="text-xs sm:text-sm font-semibold text-zinc-100 truncate">
+          {current.title}
+        </h2>
+        <span className="hidden xl:inline-block text-zinc-600 font-mono text-xs">/</span>
+        <span className="hidden xl:inline-block text-xs text-zinc-400 truncate">
           {current.subtitle}
         </span>
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {/* LLM Provider Status Badge & Toggle */}
         <div className="relative">
           <button
             onClick={() => setProviderMenuOpen(!providerMenuOpen)}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono border transition cursor-pointer ${
+            className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded text-[11px] font-mono border transition cursor-pointer ${
               isOllama
                 ? "bg-amber-500/10 border-amber-500/25 text-amber-300 hover:bg-amber-500/20"
                 : "bg-sky-500/10 border-sky-500/25 text-sky-300 hover:bg-sky-500/20"
@@ -98,14 +112,17 @@ export const TopBar: React.FC<TopBarProps> = ({
             title={`Active LLM Engine: ${activeProvider.toUpperCase()} (${llmStatus?.model || "default"}). Click to toggle provider.`}
           >
             {isOllama ? (
-              <Cpu className="w-3.5 h-3.5 text-amber-400" />
+              <Cpu className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             ) : (
-              <Cloud className="w-3.5 h-3.5 text-sky-400" />
+              <Cloud className="w-3.5 h-3.5 text-sky-400 shrink-0" />
             )}
-            <span className="font-medium uppercase">
+            <span className="font-medium uppercase hidden sm:inline">
               {isOllama ? "Ollama (Local)" : "Gemini (Cloud)"}
             </span>
-            <ChevronDown className="w-2.5 h-2.5 opacity-60 ml-0.5" />
+            <span className="font-medium uppercase sm:hidden">
+              {isOllama ? "Ollama" : "Gemini"}
+            </span>
+            <ChevronDown className="w-2.5 h-2.5 opacity-60" />
           </button>
 
           {/* Provider Dropdown Menu */}
@@ -189,7 +206,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="flex items-center">
           {isConnected ? (
             <div
-              className="flex items-center gap-1.5 px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-400 font-mono"
+              className="hidden md:flex items-center gap-1.5 px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-400 font-mono"
               title={`Backend API connected at ${activeHost}`}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -202,13 +219,14 @@ export const TopBar: React.FC<TopBarProps> = ({
               title="Backend unreachable. Click to retry connection."
             >
               <WifiOff className="w-3 h-3 text-rose-400" />
-              <span>Offline · Retry</span>
+              <span className="hidden sm:inline">Offline · Retry</span>
+              <span className="sm:hidden">Retry</span>
             </button>
           )}
         </div>
 
         {/* Prompt Model Selector Segmented Pill */}
-        <div className="flex items-center bg-[#111113] border border-white/[0.08] rounded p-0.5 text-xs font-mono">
+        <div className="hidden sm:flex items-center bg-[#111113] border border-white/[0.08] rounded p-0.5 text-xs font-mono">
           <button
             onClick={() => setPromptVersion("v1")}
             className={`px-2 py-0.5 rounded transition ${
@@ -267,29 +285,31 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* Export Case Dossier Button */}
         <button
           onClick={onOpenDossier}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 hover:text-white border border-white/[0.1] text-xs font-medium transition cursor-pointer shadow-xs"
+          className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 hover:text-white border border-white/[0.1] text-xs font-medium transition cursor-pointer shadow-xs"
           title="Export complete case intelligence report in Markdown & Print-Ready PDF"
+          aria-label="Export Dossier"
         >
           <FileDown className="w-3.5 h-3.5 text-violet-400" />
-          <span>Export Dossier</span>
+          <span className="hidden sm:inline">Export Dossier</span>
         </button>
 
         {/* Run Pipeline Button */}
         <button
           onClick={onRunPipeline}
           disabled={isRunningPipeline}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-medium transition shadow-xs cursor-pointer"
+          className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-medium transition shadow-xs cursor-pointer"
           title="Run pipeline stages 1-7 on current case documents"
         >
           {isRunningPipeline ? (
             <>
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Running...</span>
+              <span className="hidden sm:inline">Running...</span>
             </>
           ) : (
             <>
               <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Run Pipeline</span>
+              <span className="hidden sm:inline">Run Pipeline</span>
+              <span className="sm:hidden">Run</span>
             </>
           )}
         </button>

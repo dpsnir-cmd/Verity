@@ -48,29 +48,38 @@ export const DossierReportModal: React.FC<DossierReportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
-      <div className="w-full max-w-4xl max-h-[88vh] bg-[#111113] border border-white/[0.08] rounded-xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4">
+      <div className="w-full max-w-4xl max-h-[92vh] sm:max-h-[88vh] bg-[#111113] border border-white/[0.08] rounded-xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between bg-[#09090B]">
-          <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-violet-400">
-              <FileText className="w-4 h-4" />
+        <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#09090B]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-7 h-7 rounded bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-violet-400 shrink-0">
+                <FileText className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-xs font-mono font-medium uppercase tracking-wider text-zinc-100 flex items-center gap-2 flex-wrap">
+                  <span>Forensic Case Dossier</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 font-mono">
+                    {caseId}
+                  </span>
+                </h3>
+                <p className="text-[11px] text-zinc-400 truncate">
+                  Official Law Enforcement Intelligence Briefing &bull; Verifiable Citations
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-xs font-mono font-medium uppercase tracking-wider text-zinc-100 flex items-center gap-2">
-                <span>Forensic Case Dossier</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 font-mono">
-                  {caseId}
-                </span>
-              </h3>
-              <p className="text-[11px] text-zinc-400">
-                Official Law Enforcement Intelligence Briefing &bull; Verifiable Citations
-              </p>
-            </div>
+            <button
+              onClick={onClose}
+              className="sm:hidden p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition shrink-0 cursor-pointer"
+              title="Close dossier"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           {/* Action Toolbar */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* View Mode Toggle */}
             <div className="flex items-center bg-white/[0.04] border border-white/[0.08] rounded p-0.5 text-xs font-mono mr-1">
               <button
@@ -128,7 +137,7 @@ export const DossierReportModal: React.FC<DossierReportModalProps> = ({
 
             <button
               onClick={onClose}
-              className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition ml-1 cursor-pointer"
+              className="hidden sm:block p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition ml-1 cursor-pointer"
               title="Close dossier"
             >
               <X className="w-4 h-4" />
