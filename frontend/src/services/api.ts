@@ -19,42 +19,62 @@ import {
   PipelineRunResponse,
 } from "../types/verity";
 
-const ENV_URL = (import.meta as any).env?.VITE_API_URL;
+const ENV_URL = ((import.meta as any).env?.VITE_API_URL || "").trim().replace(/\/$/, "");
+const IS_BROWSER = typeof window !== "undefined" && Boolean(window.location?.origin);
+const IS_LOCAL_HOST =
+  IS_BROWSER &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
 const CANDIDATE_HOSTS: string[] = [
   ENV_URL,
+  IS_BROWSER && !IS_LOCAL_HOST ? window.location.origin : "",
   "http://127.0.0.1:8000",
   "http://localhost:8000",
 ].filter(Boolean) as string[];
 
-let activeBaseHost = ENV_URL || "http://127.0.0.1:8000";
+let activeBaseHost =
+  ENV_URL || (IS_BROWSER && !IS_LOCAL_HOST ? window.location.origin : "http://127.0.0.1:8000");
 
 export function getActiveHost(): string {
   return activeBaseHost;
 }
 
 export function getApiBase(): string {
-  // In browser, using relative '/api' leverages the Vite dev server proxy seamlessly,
-  // preventing browser CORS/preflight net::ERR_FAILED on large multipart POST transfers
-  if (typeof window !== "undefined" && window.location?.origin) {
+  // Use explicit external API URL when configured (e.g. Render/Railway backend + Vercel frontend)
+  if (ENV_URL) {
+    return `${ENV_URL}/api`;
+  }
+  // In browser (Vercel full-stack serverless /api or Vite dev proxy), relative '/api' is same-origin
+  if (IS_BROWSER) {
     return "/api";
   }
   return `${activeBaseHost.replace(/\/$/, "")}/api`;
 }
 
 export async function checkBackendHealth(): Promise<boolean> {
-  // First test current active host
+  // Check same-origin or configured VITE_API_URL first (works cleanly on Vercel and via Vite proxy)
   try {
-    const res = await fetch(`${activeBaseHost.replace(/\/$/, "")}/api/health`, {
+    const res = await fetch(`${getApiBase()}/health`, {
       method: "GET",
-      signal: AbortSignal.timeout(1500),
+      signal: AbortSignal.timeout(3000),
     });
-    if (res.ok) return true;
+    if (res.ok) {
+      if (ENV_URL) {
+        activeBaseHost = ENV_URL;
+      } else if (IS_BROWSER && !IS_LOCAL_HOST) {
+        activeBaseHost = window.location.origin;
+      }
+      return true;
+    }
   } catch {
-    // Try candidate alternates
+    // Fallback to candidate local hosts during dev
+  }
+
+  if (!IS_LOCAL_HOST && ENV_URL) {
+    return false;
   }
 
   for (const host of CANDIDATE_HOSTS) {
-    if (host === activeBaseHost) continue;
     try {
       const res = await fetch(`${host.replace(/\/$/, "")}/api/health`, {
         method: "GET",

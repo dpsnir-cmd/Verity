@@ -32,6 +32,7 @@ chroma_db/
 *.sqlite3
 *.db
 data/cases/
+data/*_forensic_dossier.md
 
 # Node / Frontend
 node_modules/
@@ -40,8 +41,9 @@ frontend/dist/
 # Streamlit
 .streamlit/
 
-# OS / IDE
+# OS / IDE / Deploy
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+.vercel

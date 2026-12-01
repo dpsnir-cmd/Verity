@@ -28,7 +28,7 @@ if str(PROJECT_ROOT) not in sys.path:
 load_dotenv(PROJECT_ROOT / ".env")
 load_dotenv()
 
-from src.config import DB_PATH, RAW_DATA_DIR, ANSWER_KEY_PATH, DATA_DIR
+from src.config import DB_PATH, RAW_DATA_DIR, ANSWER_KEY_PATH, DATA_DIR, WRITABLE_DATA_DIR, CASES_DIR, IS_VERCEL
 from src.schemas import Chunk, Entity, Event, Contradiction, Citation, Answer, AnswerKey
 from src.ingest import ingest_all, ingest_document
 from src.extract import extract_from_chunks, compute_metrics, normalize_and_rank_entities
@@ -41,9 +41,14 @@ from fastapi.responses import HTMLResponse
 from src.report import generate_forensic_dossier, generate_case_dossier, generate_case_dossier_html
 from src import db
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Ensure database schema is initialized and default case is populated with non-empty text chunks."""
+_INITIALIZED = False
+
+
+def ensure_initialized():
+    """Ensures SQLite schema and default demo case exist (safe for both ASGI lifespan and serverless cold starts)."""
+    global _INITIALIZED
+    if _INITIALIZED and DB_PATH.exists():
+        return
     db.init_db(DB_PATH)
     default_case = "blackwood-heist"
     all_cases = db.get_all_cases()
@@ -59,6 +64,13 @@ async def lifespan(app: FastAPI):
     if needs_bootstrap:
         print(f"Initializing/re-ingesting default case '{default_case}' in SQLite with PyMuPDF...")
         bootstrap_case(default_case)
+    _INITIALIZED = True
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Ensure database schema is initialized and default case is populated with non-empty text chunks."""
+    ensure_initialized()
     yield
 
 
@@ -69,7 +81,7 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for local Vite development servers and local origins
+# Enable CORS for local Vite development servers and Vercel deployments
 origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -78,15 +90,23 @@ origins = [
     "http://localhost:8000",
     "http://127.0.0.1:8000",
 ]
+if os.getenv("FRONTEND_URL"):
+    origins.append(os.getenv("FRONTEND_URL").rstrip("/"))
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_origin_regex=r"https?://((localhost|127\.0\.0\.1)(:\d+)?|.*\.vercel\.app)",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def serverless_bootstrap_middleware(request, call_next):
+    ensure_initialized()
+    return await call_next(request)
 
 # In-memory document index cache keyed by case_id for dynamic, non-locked RAG responses
 _CACHED_INDEXES: Dict[str, DocumentIndex] = {}
@@ -132,66 +152,82 @@ class LLMProviderRequest(BaseModel):
 
 
 def bootstrap_case(case_id: str):
-    """Executes pipeline and saves all artifacts to SQLite."""
-    db.save_case(
-        case_id=case_id,
-        name="The Blackwood Heist",
-        description="Investigation into the October 22, 2024 theft of the Blackwood Sapphire."
-    )
+    """Executes pipeline and saves all artifacts to SQLite.
+    Uses fast deterministic seeding on serverless cold-start or when no API key is configured yet.
+    """
+    prev_mock = os.environ.get("MOCK_LLM")
+    has_live_key = bool(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or os.getenv("OPENAI_API_KEY"))
+    use_fast_seed = IS_VERCEL or not has_live_key
+    if use_fast_seed:
+        os.environ["MOCK_LLM"] = "1"
 
-    # 1. Ingest
-    chunks = ingest_all()
-    db.save_documents_and_chunks(case_id, chunks)
-
-    # 2. Answer key / ground truth entities & events
-    if ANSWER_KEY_PATH.exists():
-        with open(ANSWER_KEY_PATH, "r", encoding="utf-8") as f:
-            ak_data = json.load(f)
-        ak = AnswerKey.model_validate(ak_data)
-        db.save_entities(case_id, ak.entities)
-    else:
-        v3_ents, _ = extract_from_chunks(chunks, prompt_version="v3")
-        db.save_entities(case_id, v3_ents)
-
-    # 3. Timeline with CoT reasoning
-    reasoning, events = build_timeline()
-    db.save_events_and_cot(case_id, events, reasoning)
-
-    # 4. Contradictions (Pass 1 candidate + Pass 2 verified)
-    verified_contrs = detect_contradictions()
-    
-    # Include an explicit pruned candidate to showcase Pass 2 adversarial filtering in the UI
-    pruned_candidate = {
-        "contradiction_id": "CAND-PRUNED-01",
-        "type": "other",
-        "statement_a": {
-            "doc_id": "DOC-02",
-            "page": 1,
-            "quote": "That was a routine administrative escrow transaction through First Heritage Bank for seasonal conservation supplies."
-        },
-        "statement_b": {
-            "doc_id": "DOC-12",
-            "page": 1,
-            "quote": "Declared Contents: Exhibition replicas and archival catalog folios."
-        },
-        "explanation": "Initial Pass 1 flagged divergent descriptions of overseas shipments.",
-        "pass1_candidate": True,
-        "verified": False,
-        "verdict_reason": "Pruned by Pass 2 Fact-Checker: Statements describe complementary logistics operations, not physical mutual exclusivity."
-    }
-
-    all_contrs = [c.model_dump() for c in verified_contrs] + [pruned_candidate]
-    db.save_contradictions(case_id, all_contrs)
-
-    # 5. Evaluation metrics
-    if ANSWER_KEY_PATH.exists():
-        extract_eval = evaluate_extraction_3way(chunks, ak)
-        db.save_eval(
-            case_id,
-            v1=extract_eval["v1"],
-            v2=extract_eval["v2"],
-            v3=extract_eval["v3"]
+    try:
+        db.save_case(
+            case_id=case_id,
+            name="The Blackwood Heist",
+            description="Investigation into the October 22, 2024 theft of the Blackwood Sapphire."
         )
+
+        # 1. Ingest
+        chunks = ingest_all()
+        db.save_documents_and_chunks(case_id, chunks)
+
+        # 2. Answer key / ground truth entities & events
+        ak = None
+        if ANSWER_KEY_PATH.exists():
+            with open(ANSWER_KEY_PATH, "r", encoding="utf-8") as f:
+                ak_data = json.load(f)
+            ak = AnswerKey.model_validate(ak_data)
+            db.save_entities(case_id, ak.entities)
+        else:
+            v3_ents, _ = extract_from_chunks(chunks, prompt_version="v3")
+            db.save_entities(case_id, v3_ents)
+
+        # 3. Timeline with CoT reasoning
+        reasoning, events = build_timeline()
+        db.save_events_and_cot(case_id, events, reasoning)
+
+        # 4. Contradictions (Pass 1 candidate + Pass 2 verified)
+        verified_contrs = detect_contradictions()
+
+        # Include an explicit pruned candidate to showcase Pass 2 adversarial filtering in the UI
+        pruned_candidate = {
+            "contradiction_id": "CAND-PRUNED-01",
+            "type": "other",
+            "statement_a": {
+                "doc_id": "DOC-02",
+                "page": 1,
+                "quote": "That was a routine administrative escrow transaction through First Heritage Bank for seasonal conservation supplies."
+            },
+            "statement_b": {
+                "doc_id": "DOC-12",
+                "page": 1,
+                "quote": "Declared Contents: Exhibition replicas and archival catalog folios."
+            },
+            "explanation": "Initial Pass 1 flagged divergent descriptions of overseas shipments.",
+            "pass1_candidate": True,
+            "verified": False,
+            "verdict_reason": "Pruned by Pass 2 Fact-Checker: Statements describe complementary logistics operations, not physical mutual exclusivity."
+        }
+
+        all_contrs = [c.model_dump() for c in verified_contrs] + [pruned_candidate]
+        db.save_contradictions(case_id, all_contrs)
+
+        # 5. Evaluation metrics
+        if ak is not None:
+            extract_eval = evaluate_extraction_3way(chunks, ak)
+            db.save_eval(
+                case_id,
+                v1=extract_eval["v1"],
+                v2=extract_eval["v2"],
+                v3=extract_eval["v3"]
+            )
+    finally:
+        if use_fast_seed:
+            if prev_mock is None:
+                os.environ.pop("MOCK_LLM", None)
+            else:
+                os.environ["MOCK_LLM"] = prev_mock
 
 
 @app.get("/api/health")
@@ -253,7 +289,7 @@ async def upload_documents(case_id: str, files: List[UploadFile] = File(...)):
         raise HTTPException(status_code=400, detail="No files provided.")
 
     try:
-        case_dir = DATA_DIR / "cases" / case_id
+        case_dir = CASES_DIR / case_id
         case_dir.mkdir(parents=True, exist_ok=True)
 
         # Ensure case exists
@@ -827,10 +863,12 @@ def get_document_page(
     if not full_text:
         candidate_paths = [
             RAW_DATA_DIR / f"{clean_doc_id}.pdf",
+            CASES_DIR / case_id / f"{clean_doc_id}.pdf",
+            WRITABLE_DATA_DIR / f"{clean_doc_id}.pdf",
             DATA_DIR / "cases" / case_id / f"{clean_doc_id}.pdf",
             DATA_DIR / f"{clean_doc_id}.pdf",
         ]
-        for base_dir in [RAW_DATA_DIR, DATA_DIR / "cases" / case_id, DATA_DIR]:
+        for base_dir in [RAW_DATA_DIR, CASES_DIR / case_id, WRITABLE_DATA_DIR, DATA_DIR / "cases" / case_id, DATA_DIR]:
             if base_dir.exists():
                 candidate_paths.extend(list(base_dir.glob(f"{clean_doc_id}*.pdf")))
 

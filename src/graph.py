@@ -18,9 +18,9 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.schemas import Entity, Event, AnswerKey, Chunk
-from src.config import DATA_DIR, ANSWER_KEY_PATH
+from src.config import WRITABLE_DATA_DIR, ANSWER_KEY_PATH
 
-GRAPH_HTML_PATH = DATA_DIR / "graph.html"
+GRAPH_HTML_PATH = WRITABLE_DATA_DIR / "graph.html"
 
 COLOR_MAP = {
     "person": "#1E88E5",  # Blue

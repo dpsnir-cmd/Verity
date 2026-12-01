@@ -13,12 +13,17 @@ load_dotenv()
 # Project root directory
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
+# Runtime environment detection (Vercel serverless uses read-only deployment fs except /tmp)
+IS_VERCEL = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+
 # Paths
 DATA_DIR = PROJECT_ROOT / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
 ANSWER_KEY_PATH = DATA_DIR / "answer_key.json"
-CHROMA_PERSIST_DIR = PROJECT_ROOT / "chroma_db"
-DB_PATH = DATA_DIR / "verity.db"
+WRITABLE_DATA_DIR = Path("/tmp/verity_data") if IS_VERCEL else DATA_DIR
+CHROMA_PERSIST_DIR = WRITABLE_DATA_DIR / "chroma_db" if IS_VERCEL else (PROJECT_ROOT / "chroma_db")
+DB_PATH = WRITABLE_DATA_DIR / "verity.db"
+CASES_DIR = WRITABLE_DATA_DIR / "cases"
 
 # LLM Configuration
 DEFAULT_MODEL = os.getenv("VERITY_MODEL", os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"))

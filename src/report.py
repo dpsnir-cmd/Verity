@@ -16,10 +16,10 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.config import DATA_DIR, ANSWER_KEY_PATH
+from src.config import WRITABLE_DATA_DIR, ANSWER_KEY_PATH
 from src import db
 
-REPORT_OUTPUT_PATH = DATA_DIR / "forensic_dossier.md"
+REPORT_OUTPUT_PATH = WRITABLE_DATA_DIR / "forensic_dossier.md"
 
 
 def generate_case_dossier(case_id: str = "blackwood-heist") -> str:
@@ -187,7 +187,7 @@ def generate_case_dossier(case_id: str = "blackwood-heist") -> str:
     md.append("*CONFIDENTIAL // PREPARED FOR JUDICIAL, PROSECUTORIAL, AND INVESTIGATIVE REVIEW ONLY*")
 
     content = "\n".join(md)
-    case_out = DATA_DIR / f"{case_id}_forensic_dossier.md"
+    case_out = WRITABLE_DATA_DIR / f"{case_id}_forensic_dossier.md"
     case_out.parent.mkdir(parents=True, exist_ok=True)
     with open(case_out, "w", encoding="utf-8") as f:
         f.write(content)
